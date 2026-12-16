@@ -1713,7 +1713,7 @@ L_171:
 	bhi	L_176
 	bic	$0177400,r0
 	asl	r0
-	mov	_CSWTCH.196(r0),r2
+	mov	_CSWTCH.198(r0),r2
 L_176:
 	mov	$02,-(sp)
 	mov	r2,-(sp)
@@ -3271,13 +3271,13 @@ _main:
 	jsr	pc,(r2)
 	jsr	pc,_initMouse
 	tstb	r0
-	bne	L_511
+	bne	L_513
 L_482:
 	add	$014,sp
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_511:
+L_513:
 	jsr	pc,_initKeyb
 	tstb	r0
 	beq	L_482
@@ -3310,19 +3310,19 @@ L_511:
 	mov	$_hideMouse,012(sp)
 	cmp	r0,$02
 	bne	L_486
-	br	L_491
-L_487:
+	br	L_493
+L_489:
 	mov	_currentState,r0
 	cmp	r0,$01
-	beq	L_512
-L_492:
+	beq	L_514
+L_494:
 	mov	_currentState,r0
 	cmp	r0,$02
-	beq	L_491
+	beq	L_493
 L_486:
 	mov	_currentState,r0
 	tst	r0
-	bne	L_487
+	bne	L_489
 	clr	-(sp)
 	jsr	pc,_setOnFrame
 	clr	_frameCounter
@@ -3338,13 +3338,13 @@ L_486:
 	mov	$022,-(sp)
 	jsr	pc,@022(sp)
 	add	$016,sp
-L_489:
+L_491:
 	mov	_currentState,r0
 	tst	r0
-	bne	L_492
+	bne	L_494
 	movb	_hasPendingClick,r0
 	tstb	r0
-	beq	L_489
+	beq	L_491
 	clrb	_hasPendingClick
 	movb	_pendingDown,07(sp)
 	movb	_pendingLeft,r0
@@ -3358,8 +3358,8 @@ L_489:
 	mov	r1,-(sp)
 	jsr	pc,_processClick
 	add	$010,sp
-	br	L_489
-L_491:
+	br	L_491
+L_493:
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
 	jsr	pc,_printTop
@@ -3370,23 +3370,26 @@ L_491:
 	jsr	pc,_finishGraph
 	jsr	pc,_finishMouse
 	jsr	pc,_finishKeyb
-	jsr	pc,(r2)
+	mov	_cell_sprite_addr,r0
 	add	$010,sp
+	tst	r0
+	bne	L_515
+	jsr	pc,(r2)
 	jmp	L_482
-L_512:
+L_514:
 	jsr	pc,@012(sp)
 	jsr	pc,_clearScreen
 	clrb	_initBySmile
 	jsr	pc,_drawInitialBoard
 	clrb	_hasPendingClick
 	jsr	pc,_showMouse
-L_496:
+L_498:
 	mov	_currentState,r0
 	cmp	r0,$01
-	bne	L_492
+	bne	L_494
 	mov	_frameCounter,r0
 	cmp	r0,$061
-	blos	L_494
+	blos	L_496
 	mov	_frameCounter,r0
 	add	$-062,r0
 	mov	r0,_frameCounter
@@ -3394,10 +3397,10 @@ L_496:
 	inc	r0
 	mov	r0,r1
 	cmp	r0,$01747
-	ble	L_495
+	ble	L_497
 	mov	$01747,r1
 	mov	r1,r0
-L_495:
+L_497:
 	mov	r1,_seconds
 	mov	r0,-(sp)
 	mov	_offset_y,r3
@@ -3410,10 +3413,10 @@ L_495:
 	mov	r0,-(sp)
 	jsr	pc,_drawNumberDisplay
 	add	$06,sp
-L_494:
+L_496:
 	movb	_hasPendingClick,r0
 	tstb	r0
-	beq	L_496
+	beq	L_498
 	clrb	_hasPendingClick
 	movb	_pendingDown,07(sp)
 	movb	_pendingLeft,r0
@@ -3427,10 +3430,16 @@ L_494:
 	mov	r1,-(sp)
 	jsr	pc,_processClick
 	add	$010,sp
-	br	L_496
-	.section	.rodata.CSWTCH.196,"a"
+	br	L_498
+L_515:
+	mov	r0,-(sp)
+	jsr	pc,_freememPPU
+	add	$02,sp
+	jsr	pc,(r2)
+	jmp	L_482
+	.section	.rodata.CSWTCH.198,"a"
 	.even
-_CSWTCH.196:
+_CSWTCH.198:
 	.word	01
 	.word	04
 	.word	02

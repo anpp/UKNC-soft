@@ -842,6 +842,9 @@ void main()
     finishGraph();
     finishMouse();
     finishKeyb();
+     
+    if(cell_sprite_addr)
+      freememPPU(cell_sprite_addr);
 
     resetScreen();
 }
