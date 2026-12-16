@@ -302,6 +302,21 @@ void drawCell(int cx, int cy)
     }
 }
 
+// Перечёркнутый флаг - неверная метка, показывается при проигрыше
+void drawWrongFlag(int cx, int cy)
+{
+    int x1 = offset_x + cx * CELL_SIZE;
+    int y1 = offset_y + cy * CELL_SIZE;
+    int x2 = x1 + CELL_SIZE - 1;
+    int y2 = y1 + CELL_SIZE - 1;
+
+    drawCell(cx, cy);  // закрытая клетка с флагом
+
+    // чёрный крест поверх
+    line(x1 + 2, y1 + 2, x2 - 2, y2 - 2, COLOR_BLACK);
+    line(x2 - 2, y1 + 2, x1 + 2, y2 - 2, COLOR_BLACK);
+}
+
 unsigned int cells_to_draw[MAX_CELLS];
 
 void drawInitialBoard()
@@ -415,14 +430,19 @@ void generateMines(int safeX, int safeY)
 {
     random_init(getFrameCount());
 
+    // Безопасная зона 3x3 вокруг первого клика.
+    // Если мин слишком много для такой зоны - исключаем только саму клетку клика
+    int safeR = (total_mines <= field_w * field_h - 9) ? 1 : 0;
+
     int placed = 0;
     while (placed < total_mines)
     {
         int rx = random_range(0, field_w - 1);
         int ry = random_range(0, field_h - 1);
         
-        // Не ставим мину в ячейку первого клика
-        if (rx == safeX && ry == safeY) continue;
+        // Не ставим мину в безопасную зону первого клика
+        if (rx >= safeX - safeR && rx <= safeX + safeR &&
+            ry >= safeY - safeR && ry <= safeY + safeR) continue;
 
         if (!Cell_isMine(&board[rx][ry]))
         {
@@ -470,10 +490,17 @@ void openCell(int startX, int startY)
         {
             for (int j = 0; j < field_h; j++)
             {
-                if (Cell_isMine(&board[i][j]) && !Cell_isOpen(&board[i][j]))
+                if (Cell_isOpen(&board[i][j])) continue;
+
+                if (Cell_isMine(&board[i][j]))
                 {
                     Cell_setOpen(&board[i][j], true);
                     drawCell(i, j);
+                }
+                else if (Cell_isFlagged(&board[i][j]))
+                {
+                    // неверный флаг - перечеркнуть
+                    drawWrongFlag(i, j);
                 }
             }
         }
