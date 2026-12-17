@@ -1,25 +1,17 @@
 	.text
-	.section	.text.OnFrameEvent,"ax",@progbits
-	.even
-	.globl	_OnFrameEvent
-_OnFrameEvent:
-	mov	_frameCounter,r0
-	inc	r0
-	mov	r0,_frameCounter
-	rts	pc
 	.section	.text.OnMouseEvent,"ax",@progbits
 	.even
 	.globl	_OnMouseEvent
 _OnMouseEvent:
 	mov	_currentState,r0
 	cmp	r0,$03
-	beq	L_3
+	beq	L_1
 	mov	02(sp),_pendingX
 	mov	04(sp),_pendingY
 	movb	06(sp),_pendingLeft
 	movb	$01,_hasPendingClick
 	movb	010(sp),_pendingDown
-L_3:
+L_1:
 	rts	pc
 	.section	.text.OnKeyEvent,"ax",@progbits
 	.even
@@ -27,41 +19,41 @@ L_3:
 _OnKeyEvent:
 	add	$-04,sp
 	cmpb	010(sp),$06
-	beq	L_14
+	beq	L_13
 	cmpb	010(sp),$0113
-	beq	L_15
-L_8:
+	beq	L_14
+L_7:
 	add	$04,sp
 	rts	pc
-L_15:
+L_14:
 	tstb	06(sp)
-	bne	L_8
+	bne	L_7
 	mov	_palette,r0
 	mov	_palette+02,r1
 	tst	r0
-	bne	L_16
+	bne	L_15
 	tst	r1
 	cln
-L_16:
-	bne	L_13
+L_15:
+	bne	L_12
 	mov	$-0604,-(sp)
 	mov	$-062550,-(sp)
 	jsr	pc,_setPalette
 	mov	r0,_palette
 	mov	r1,_palette+02
 	add	$04,sp
-	br	L_8
-L_14:
+	br	L_7
+L_13:
 	tstb	06(sp)
-	bne	L_8
+	bne	L_7
 	mov	_currentState,r0
 	tst	r0
-	beq	L_11
+	beq	L_10
 	cmp	r0,$01
-	bne	L_8
+	bne	L_7
 	clr	_currentState
-	br	L_8
-L_13:
+	br	L_7
+L_12:
 	mov	_palette,(sp)
 	mov	_palette+02,02(sp)
 	mov	_palette,r0
@@ -76,10 +68,42 @@ L_13:
 	mov	r0,_palette
 	mov	r1,_palette+02
 	add	$04,sp
-	br	L_8
-L_11:
+	br	L_7
+L_10:
 	mov	$02,_currentState
-	br	L_8
+	br	L_7
+	.section	.text.OnFrameEvent,"ax",@progbits
+	.even
+	.globl	_OnFrameEvent
+_OnFrameEvent:
+	mov	_frameCounter,r0
+	inc	r0
+	mov	r0,_frameCounter
+	mov	_shakeStep,r0
+	tst	r0
+	blt	L_16
+	mov	_shakeStep,r0
+	cmp	r0,$027
+	bgt	L_18
+	mov	_shakeStep,r0
+	asl	r0
+	mov	_shakePattern(r0),-(sp)
+	jsr	pc,_setScreenShift
+	mov	_shakeStep,r0
+	inc	r0
+	mov	r0,_shakeStep
+	add	$02,sp
+	rts	pc
+L_18:
+	clr	-(sp)
+	jsr	pc,_setScreenShift
+	mov	$-01,_shakeStep
+	clr	-(sp)
+	jsr	pc,_setOnFrame
+	clr	_frameCounter
+	add	$04,sp
+L_16:
+	rts	pc
 	.section	.text.rect,"ax",@progbits
 	.even
 	.globl	_rect
@@ -134,10 +158,10 @@ _putText1:
 	mov	016(sp),r2
 	mov	022(sp),r4
 	movb	(r5),r0
-	beq	L_18
+	beq	L_20
 	mov	014(sp),r3
-	br	L_22
-L_20:
+	br	L_24
+L_22:
 	mov	r4,-(sp)
 	mov	022(sp),-(sp)
 	mov	r2,-(sp)
@@ -148,16 +172,16 @@ L_20:
 	add	$012,sp
 	inc	r5
 	movb	(r5),r0
-	beq	L_18
-L_22:
+	beq	L_20
+L_24:
 	cmpb	r0,$012
-	bne	L_20
+	bne	L_22
 	add	$013,r2
 	mov	014(sp),r3
 	inc	r5
 	movb	(r5),r0
-	bne	L_22
-L_18:
+	bne	L_24
+L_20:
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
@@ -170,20 +194,20 @@ _outK0:
 	mov	r2,-(sp)
 	mov	04(sp),r1
 	movb	(r1),r0
-	beq	L_27
+	beq	L_29
 	movb	@$-0214,r2
-L_31:
+L_33:
 	tstb	r2
-	bge	L_30
+	bge	L_32
 	inc	r1
 	movb	r0,@$-0212
 	movb	(r1),r0
-	bne	L_31
-L_27:
+	bne	L_33
+L_29:
 	mov	(sp)+,r2
 	rts	pc
-L_30:
-	br	L_30
+L_32:
+	br	L_32
 	.section	.rodata
 LC_0:
 	.byte 033,045,041,063,014,0
@@ -197,18 +221,18 @@ _resetScreen:
 	movb	$033,r2
 	mov	$LC_0,r1
 	mov	$05,r0
-L_39:
+L_41:
 	tstb	r3
-	bge	L_38
+	bge	L_40
 	inc	r1
 	movb	r2,@$-0212
 	movb	(r1),r2
-	sob	r0,L_39
+	sob	r0,L_41
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_38:
-	br	L_38
+L_40:
+	br	L_40
 	.section	.text.random_init,"ax",@progbits
 	.even
 	.globl	_random_init
@@ -216,14 +240,14 @@ _random_init:
 	mov	02(sp),r0
 	mov	04(sp),r1
 	tst	r0
-	bne	L_44
+	bne	L_46
 	tst	r1
 	cln
-L_44:
-	bne	L_42
+L_46:
+	bne	L_44
 	mov	$-066452,r0
 	mov	$-071536,r1
-L_42:
+L_44:
 	mov	r0,_g_seed
 	mov	r1,_g_seed+02
 	rts	pc
@@ -238,11 +262,11 @@ _random_range:
 	add	$-014,sp
 	mov	030(sp),r4
 	cmp	026(sp),r4
-	blos	L_46
+	blos	L_48
 	mov	026(sp),r0
 	mov	r4,026(sp)
 	mov	r0,r4
-L_46:
+L_48:
 	mov	r4,r1
 	clr	r0
 	clr	r2
@@ -285,14 +309,14 @@ L_46:
 	xor	r3,r5
 	mov	r5,r0
 	cmp	04(sp),(sp)
-	bne	L_49
+	bne	L_51
 	cmp	06(sp),02(sp)
 	cln
 	clv
-	bcc	L_49
+	bcc	L_51
 	sen
-L_49:
-	beq	L_48
+L_51:
+	beq	L_50
 	mov	012(sp),-(sp)
 	mov	012(sp),-(sp)
 	mov	r5,-(sp)
@@ -301,7 +325,7 @@ L_49:
 	add	$010,sp
 	mov	026(sp),r0
 	add	r1,r0
-L_48:
+L_50:
 	mov	r4,_g_seed
 	mov	r5,_g_seed+02
 	add	$014,sp
@@ -426,11 +450,11 @@ _drawSegment:
 	mov	014(sp),r0
 	add	020(sp),r0
 	tstb	024(sp)
-	bne	L_61
+	bne	L_63
 	tst	020(sp)
-	ble	L_60
+	ble	L_62
 	tst	022(sp)
-	ble	L_60
+	ble	L_62
 	mov	016(sp),r1
 	add	022(sp),r1
 	mov	r1,(sp)
@@ -440,43 +464,43 @@ _drawSegment:
 	mov	014(sp),r1
 	inc	r1
 	cmp	r1,r0
-	bgt	L_70
+	bgt	L_72
 	cmp	r0,$-0100000
-	beq	L_70
-L_66:
+	beq	L_72
+L_68:
 	mov	016(sp),r4
 	mov	(sp),r2
 	sub	r4,r2
 	mov	r4,r0
 	inc	r0
 	cmp	r0,(sp)
-	bgt	L_69
+	bgt	L_71
 	cmp	(sp),$-0100000
-	beq	L_69
-L_65:
+	beq	L_71
+L_67:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	020(sp),-(sp)
 	jsr	pc,(r5)
 	inc	r4
 	add	$06,sp
-	sob	r2,L_65
+	sob	r2,L_67
 	inc	014(sp)
-	sob	r3,L_66
-L_60:
+	sob	r3,L_68
+L_62:
 	add	$02,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_70:
+L_72:
 	mov	$01,r3
-	br	L_66
-L_69:
+	br	L_68
+L_71:
 	mov	$01,r2
-	br	L_65
-L_61:
+	br	L_67
+L_63:
 	mov	$02,-(sp)
 	mov	020(sp),r1
 	add	024(sp),r1
@@ -514,16 +538,16 @@ _draw7SegDigit:
 	add	$02,r1
 	mov	r1,04(sp)
 	cmp	r0,$011
-	bhi	L_121
-	jmp	L_117
-L_121:
+	bhi	L_123
+	jmp	L_119
+L_123:
 	clrb	016(sp)
 	movb	$040,020(sp)
 	movb	$020,017(sp)
 	movb	$010,021(sp)
 	movb	$04,02(sp)
 	movb	$02,06(sp)
-L_76:
+L_78:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	inc	r0
@@ -535,7 +559,7 @@ L_76:
 	mov	022(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-L_78:
+L_80:
 	mov	040(sp),r0
 	add	$011,r0
 	mov	r0,010(sp)
@@ -543,31 +567,31 @@ L_78:
 	add	$012,r1
 	mov	r1,022(sp)
 	tstb	06(sp)
-	beq	L_122
-	jmp	L_80
-L_122:
+	beq	L_124
+	jmp	L_82
+L_124:
 	mov	036(sp),r0
 	add	$013,r0
 	mov	r0,(sp)
 	mov	014(sp),r3
 	mov	$_putPixel,r2
-L_81:
+L_83:
 	mov	04(sp),r4
 	mov	010(sp),r0
 	sub	r4,r0
 	mov	r0,r5
-L_83:
+L_85:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,(r2)
 	inc	r4
 	add	$06,sp
-	sob	r5,L_83
+	sob	r5,L_85
 	inc	r3
 	cmp	r3,(sp)
-	bne	L_81
-L_82:
+	bne	L_83
+L_84:
 	mov	040(sp),r1
 	add	$013,r1
 	mov	r1,(sp)
@@ -575,35 +599,35 @@ L_82:
 	add	$022,r0
 	mov	r0,06(sp)
 	tstb	02(sp)
-	beq	L_123
-	jmp	L_84
-L_123:
+	beq	L_125
+	jmp	L_86
+L_125:
 	mov	036(sp),r1
 	add	$013,r1
 	mov	r1,02(sp)
 	mov	014(sp),r3
 	mov	$_putPixel,r2
-L_85:
+L_87:
 	mov	(sp),r4
 	mov	06(sp),r1
 	sub	r4,r1
 	mov	r1,r5
-L_87:
+L_89:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,(r2)
 	inc	r4
 	add	$06,sp
-	sob	r5,L_87
+	sob	r5,L_89
 	inc	r3
 	cmp	r3,02(sp)
-	bne	L_85
-L_86:
+	bne	L_87
+L_88:
 	tstb	021(sp)
-	beq	L_124
-	jmp	L_118
-L_124:
+	beq	L_126
+	jmp	L_120
+L_126:
 	mov	012(sp),r3
 	mov	$_putPixel,r2
 	mov	040(sp),r4
@@ -611,9 +635,9 @@ L_124:
 	mov	014(sp),r0
 	sub	r3,r0
 	mov	r0,02(sp)
-L_88:
-	mov	06(sp),r5
 L_90:
+	mov	06(sp),r5
+L_92:
 	clr	-(sp)
 	mov	r5,-(sp)
 	mov	r3,-(sp)
@@ -621,73 +645,73 @@ L_90:
 	inc	r5
 	add	$06,sp
 	cmp	r5,r4
-	bne	L_90
+	bne	L_92
 	inc	r3
 	dec	02(sp)
-	beq	L_125
-	jmp	L_88
-L_125:
-L_89:
+	beq	L_127
+	jmp	L_90
+L_127:
+L_91:
 	mov	036(sp),r1
 	inc	r1
 	mov	r1,02(sp)
 	tstb	017(sp)
-	beq	L_126
-	jmp	L_119
-L_126:
+	beq	L_128
+	jmp	L_121
+L_128:
 	mov	036(sp),r3
 	mov	$_putPixel,r2
-L_91:
+L_93:
 	mov	(sp),r4
 	mov	06(sp),r1
 	sub	r4,r1
 	mov	r1,r5
-L_93:
+L_95:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,(r2)
 	inc	r4
 	add	$06,sp
-	sob	r5,L_93
+	sob	r5,L_95
 	inc	r3
 	cmp	r3,012(sp)
-	bne	L_91
-L_92:
+	bne	L_93
+L_94:
 	tstb	020(sp)
-	beq	L_127
-	jmp	L_120
-L_127:
+	beq	L_129
+	jmp	L_122
+L_129:
 	mov	036(sp),r3
 	mov	$_putPixel,r2
-L_94:
+L_96:
 	mov	04(sp),r4
 	mov	010(sp),r1
 	sub	r4,r1
 	mov	r1,r5
-L_96:
+L_98:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,(r2)
 	inc	r4
 	add	$06,sp
-	sob	r5,L_96
+	sob	r5,L_98
 	inc	r3
 	cmp	r3,012(sp)
-	bne	L_94
-L_95:
+	bne	L_96
+L_97:
 	tstb	016(sp)
-	bne	L_116
+	bne	L_118
 	mov	$_putPixel,r2
 	mov	014(sp),r3
 	sub	012(sp),r3
 	mov	(sp),r5
 	mov	012(sp),r4
 	mov	r3,(sp)
-L_97:
-	mov	010(sp),r3
 L_99:
+	mov	010(sp),r3
+L_101:
 	clr	-(sp)
 	mov	r3,-(sp)
 	mov	r4,-(sp)
@@ -695,19 +719,19 @@ L_99:
 	inc	r3
 	add	$06,sp
 	cmp	r5,r3
-	bne	L_99
+	bne	L_101
 	inc	r4
 	dec	(sp)
-	beq	L_128
-	jmp	L_97
-L_128:
+	beq	L_130
+	jmp	L_99
+L_130:
 	add	$024,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_117:
+L_119:
 	movb	_segmentMap(r0),r0
 	movb	r0,r1
 	bicb	$-03,r1
@@ -728,16 +752,16 @@ L_117:
 	bicb	$-0101,r1
 	movb	r1,016(sp)
 	bit	r0,$01
-	beq	L_129
-	jmp	L_76
-L_129:
+	beq	L_131
+	jmp	L_78
+L_131:
 	mov	012(sp),r3
 	mov	$_putPixel,r2
 	mov	04(sp),r5
 	mov	$07,(sp)
-L_77:
-	mov	040(sp),r4
 L_79:
+	mov	040(sp),r4
+L_81:
 	clr	-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
@@ -745,14 +769,14 @@ L_79:
 	inc	r4
 	add	$06,sp
 	cmp	r5,r4
-	bne	L_79
+	bne	L_81
 	inc	r3
 	dec	(sp)
-	beq	L_130
-	jmp	L_77
-L_130:
-	jmp	L_78
-L_80:
+	beq	L_132
+	jmp	L_79
+L_132:
+	jmp	L_80
+L_82:
 	mov	$02,-(sp)
 	mov	042(sp),r1
 	add	$010,r1
@@ -762,8 +786,8 @@ L_80:
 	mov	024(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-	jmp	L_82
-L_116:
+	jmp	L_84
+L_118:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	add	$012,r0
@@ -781,7 +805,7 @@ L_116:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_120:
+L_122:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	add	$010,r0
@@ -791,8 +815,8 @@ L_120:
 	mov	046(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-	jmp	L_95
-L_119:
+	jmp	L_97
+L_121:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	add	$021,r0
@@ -802,8 +826,8 @@ L_119:
 	mov	046(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-	jmp	L_92
-L_118:
+	jmp	L_94
+L_120:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	add	$023,r0
@@ -815,8 +839,8 @@ L_118:
 	mov	022(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-	jmp	L_89
-L_84:
+	jmp	L_91
+L_86:
 	mov	$02,-(sp)
 	mov	042(sp),r0
 	add	$021,r0
@@ -826,7 +850,7 @@ L_84:
 	mov	024(sp),-(sp)
 	jsr	pc,_fillRect
 	add	$012,sp
-	jmp	L_86
+	jmp	L_88
 	.section	.text.drawNumberDisplay,"ax",@progbits
 	.even
 	.globl	_drawNumberDisplay
@@ -837,9 +861,9 @@ _drawNumberDisplay:
 	mov	r5,-(sp)
 	mov	016(sp),r2
 	cmp	r2,$01747
-	ble	L_132
+	ble	L_134
 	mov	$01747,r2
-L_133:
+L_135:
 	mov	014(sp),r4
 	add	$03,r4
 	mov	$___udivhi3,r5
@@ -885,11 +909,11 @@ L_133:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_132:
+L_134:
 	tst	r2
-	bge	L_133
+	bge	L_135
 	clr	r2
-	br	L_133
+	br	L_135
 	.section	.text.stopTimer,"ax",@progbits
 	.even
 	.globl	_stopTimer
@@ -1125,20 +1149,20 @@ _drawSmile:
 	jsr	pc,(r4)
 	add	$020,sp
 	cmp	024(sp),$04
-	bhi	L_139
+	bhi	L_141
 	mov	024(sp),r0
 	asl	r0
-	jmp	@L_142(r0)
+	jmp	@L_144(r0)
 	.section	.rodata.drawSmile,"a",@progbits
 	.even
-L_142:
+L_144:
+	.word	L_148
+	.word	L_147
 	.word	L_146
 	.word	L_145
-	.word	L_144
 	.word	L_143
-	.word	L_141
 	.section	.text.drawSmile
-L_143:
+L_145:
 	mov	022(sp),r4
 	add	$010,r4
 	clr	-(sp)
@@ -1180,7 +1204,7 @@ L_143:
 	mov	066(sp),r3
 	add	$023,r3
 	add	$044,sp
-L_147:
+L_149:
 	clr	-(sp)
 	mov	r3,-(sp)
 	mov	$013,r0
@@ -1199,14 +1223,14 @@ L_147:
 	mov	r5,-(sp)
 	jsr	pc,(r2)
 	add	$022,sp
-L_139:
+L_141:
 	add	$06,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_141:
+L_143:
 	mov	022(sp),r0
 	add	$014,r0
 	clr	-(sp)
@@ -1238,7 +1262,7 @@ L_141:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_146:
+L_148:
 	mov	022(sp),r2
 	add	$014,r2
 	clr	-(sp)
@@ -1273,7 +1297,7 @@ L_146:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_145:
+L_147:
 	mov	022(sp),r2
 	add	$014,r2
 	clr	-(sp)
@@ -1314,8 +1338,8 @@ L_145:
 	mov	062(sp),r3
 	add	$021,r3
 	add	$040,sp
-	jmp	L_147
-L_144:
+	jmp	L_149
+L_146:
 	mov	022(sp),r2
 	add	$014,r2
 	clr	-(sp)
@@ -1420,7 +1444,7 @@ _drawMenuButton:
 	mov	$0136,r1
 	add	r4,r1
 	tstb	016(sp)
-	beq	L_149
+	beq	L_151
 	mov	r1,-(sp)
 	mov	$0620,-(sp)
 	mov	r0,-(sp)
@@ -1431,7 +1455,7 @@ _drawMenuButton:
 	movb	(r3),r2
 	add	$010,sp
 	tstb	r2
-	beq	L_148
+	beq	L_150
 	inc	r3
 	mov	r3,r0
 	jsr	pc,_strlen
@@ -1443,10 +1467,10 @@ _drawMenuButton:
 	add	r5,r0
 	mov	r0,(sp)
 	add	$0115,r4
-L_156:
+L_158:
 	mov	(sp),r5
-	br	L_153
-L_154:
+	br	L_155
+L_156:
 	mov	$01,-(sp)
 	clr	-(sp)
 	mov	r4,-(sp)
@@ -1456,24 +1480,24 @@ L_154:
 	add	$010,r5
 	add	$012,sp
 	movb	(r3),r2
-	beq	L_148
-L_158:
+	beq	L_150
+L_160:
 	inc	r3
-L_153:
+L_155:
 	cmpb	r2,$012
-	bne	L_154
+	bne	L_156
 	add	$013,r4
 	mov	(sp),r5
 	movb	(r3),r2
-	bne	L_158
-L_148:
+	bne	L_160
+L_150:
 	add	$02,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_149:
+L_151:
 	mov	r1,-(sp)
 	mov	$0620,-(sp)
 	mov	r0,-(sp)
@@ -1484,7 +1508,7 @@ L_149:
 	movb	(r3),r2
 	add	$010,sp
 	tstb	r2
-	beq	L_148
+	beq	L_150
 	inc	r3
 	mov	r3,r0
 	jsr	pc,_strlen
@@ -1496,25 +1520,25 @@ L_149:
 	mov	$0360,r0
 	add	r5,r0
 	mov	r0,(sp)
-	br	L_156
+	br	L_158
 	.section	.text.processMenuClick.part.0,"ax",@progbits
 	.even
 _processMenuClick.part.0:
 	cmp	r0,$077
-	ble	L_159
-	cmp	r0,$0136
 	ble	L_161
-	cmp	r0,$0141
-	ble	L_159
-	cmp	r0,$0200
-	ble	L_162
-	cmp	r0,$0203
-	ble	L_159
-	cmp	r0,$0242
+	cmp	r0,$0136
 	ble	L_163
+	cmp	r0,$0141
+	ble	L_161
+	cmp	r0,$0200
+	ble	L_164
+	cmp	r0,$0203
+	ble	L_161
+	cmp	r0,$0242
+	ble	L_165
 	add	$-0246,r0
 	cmp	r0,$036
-	bhi	L_165
+	bhi	L_167
 	movb	$03,_currentMode
 	jsr	pc,_hideMouse
 	movb	$01,-(sp)
@@ -1523,11 +1547,11 @@ _processMenuClick.part.0:
 	jsr	pc,_showMouse
 	mov	$02,_currentState
 	add	$04,sp
-L_159:
-	rts	pc
-L_165:
-	rts	pc
 L_161:
+	rts	pc
+L_167:
+	rts	pc
+L_163:
 	clrb	_currentMode
 	jsr	pc,_hideMouse
 	movb	$01,-(sp)
@@ -1540,7 +1564,7 @@ L_161:
 	mov	$01,_currentState
 	add	$04,sp
 	rts	pc
-L_162:
+L_164:
 	movb	$01,_currentMode
 	jsr	pc,_hideMouse
 	movb	$01,-(sp)
@@ -1553,7 +1577,7 @@ L_162:
 	mov	$01,_currentState
 	add	$04,sp
 	rts	pc
-L_163:
+L_165:
 	movb	$02,_currentMode
 	jsr	pc,_hideMouse
 	movb	$01,-(sp)
@@ -1576,8 +1600,8 @@ _drawMenu:
 	mov	r2,-(sp)
 	jsr	pc,_hideMouse
 	tstb	_needClear
-	bne	L_168
-L_167:
+	bne	L_170
+L_169:
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
 	mov	$_printTop,r2
@@ -1602,9 +1626,9 @@ L_167:
 	add	$030,sp
 	mov	(sp)+,r2
 	rts	pc
-L_168:
+L_170:
 	jsr	pc,_clearScreen
-	br	L_167
+	br	L_169
 	.section	.text.drawPressedCell,"ax",@progbits
 	.even
 	.globl	_drawPressedCell
@@ -1659,7 +1683,7 @@ _drawCell:
 	clc
 	rorb	r1
 	bit	r1,$01
-	bne	L_171
+	bne	L_173
 	mov	r5,-(sp)
 	mov	r0,-(sp)
 	mov	r4,-(sp)
@@ -1671,15 +1695,15 @@ _drawCell:
 	asrb	r0
 	add	$010,sp
 	bit	r0,$01
-	bne	L_181
-L_170:
+	bne	L_183
+L_172:
 	add	$02,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_171:
+L_173:
 	mov	_innercellcolor,-(sp)
 	mov	r5,-(sp)
 	mov	r0,-(sp)
@@ -1697,24 +1721,24 @@ L_171:
 	add	$024,sp
 	movb	(r2),r0
 	bit	r0,$01
-	bne	L_182
+	bne	L_184
 	movb	(r2),r0
 	clc
 	rorb	r0
 	asrb	r0
 	asrb	r0
 	bicb	$-020,r0
-	beq	L_170
+	beq	L_172
 	mov	$060,r1
 	add	r0,r1
 	decb	r0
 	clr	r2
 	cmpb	r0,$02
-	bhi	L_176
+	bhi	L_178
 	bic	$0177400,r0
 	asl	r0
-	mov	_CSWTCH.198(r0),r2
-L_176:
+	mov	_CSWTCH.203(r0),r2
+L_178:
 	mov	$02,-(sp)
 	mov	r2,-(sp)
 	add	$03,r4
@@ -1730,7 +1754,7 @@ L_176:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_181:
+L_183:
 	add	$04,r4
 	mov	r4,-(sp)
 	add	$010,r3
@@ -1743,7 +1767,7 @@ L_181:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_182:
+L_184:
 	add	$010,r4
 	add	$010,r3
 	clr	-(sp)
@@ -1843,6 +1867,9 @@ _drawInitialBoard:
 	clr	-(sp)
 	jsr	pc,_setOnFrame
 	clr	_frameCounter
+	mov	$-01,_shakeStep
+	clr	-(sp)
+	jsr	pc,_setScreenShift
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
 	mov	$_printBottom,r0
@@ -1878,12 +1905,12 @@ _drawInitialBoard:
 	mov	r0,-(sp)
 	mov	$0462,-(sp)
 	jsr	pc,_drawButton
+	add	$040,sp
 	clr	-(sp)
 	mov	_smileY,-(sp)
 	mov	_smileX,-(sp)
 	mov	$_drawSmile,r3
 	jsr	pc,(r3)
-	add	$044,sp
 	mov	_total_mines,-(sp)
 	mov	_offset_y,r5
 	add	$-033,r5
@@ -1901,12 +1928,12 @@ _drawInitialBoard:
 	add	$-061,r0
 	mov	r0,-(sp)
 	jsr	pc,(r2)
-	mov	_field_w,020(sp)
-	add	$014,sp
+	mov	_field_w,026(sp)
+	add	$022,sp
 	tst	04(sp)
-	bgt	L_238
-	jmp	L_186
-L_238:
+	bgt	L_240
+	jmp	L_188
+L_240:
 	mov	_field_h,r5
 	mov	$_board_copy,r3
 	mov	$_board,r4
@@ -1920,9 +1947,9 @@ L_238:
 	mov	r0,r1
 	add	r3,r1
 	tst	r5
-	bgt	L_239
-	jmp	L_191
-L_239:
+	bgt	L_241
+	jmp	L_193
+L_241:
 	mov	$_board,010(sp)
 	sub	$_board_copy+016,r1
 	clc
@@ -1946,7 +1973,7 @@ L_239:
 	mov	r5,(sp)
 	mov	r4,012(sp)
 	mov	$_board,r4
-L_187:
+L_189:
 	mov	(sp),-(sp)
 	mov	r4,r1
 	mov	r3,r0
@@ -1955,15 +1982,15 @@ L_187:
 	add	$016,r3
 	add	$016,r4
 	add	$02,sp
-	sob	r2,L_187
+	sob	r2,L_189
 	mov	(sp),r5
 	mov	012(sp),r4
-L_190:
+L_192:
 	mov	06(sp),r2
 	add	$_board,r2
 	tst	r5
-	ble	L_189
-L_188:
+	ble	L_191
+L_190:
 	mov	r5,-(sp)
 	clr	r1
 	mov	r4,r0
@@ -1972,34 +1999,34 @@ L_188:
 	add	r4,r0
 	add	$02,sp
 	cmp	r2,r0
-	beq	L_192
+	beq	L_194
 	mov	r5,-(sp)
 	clr	r1
 	jsr	pc,_memset
 	add	$034,r4
 	add	$02,sp
 	cmp	r2,r4
-	bne	L_188
-L_192:
+	bne	L_190
+L_194:
 	tst	r5
-	bgt	L_240
-	jmp	L_186
-L_240:
+	bgt	L_242
+	jmp	L_188
+L_242:
 	movb	_initBySmile,015(sp)
 	clr	010(sp)
 	clr	r1
 	mov	04(sp),012(sp)
-L_199:
+L_201:
 	mov	010(sp),r0
 	tstb	015(sp)
-	beq	L_234
+	beq	L_236
 	mov	010(sp),r3
 	mul	$07,r3
 	mov	r3,r2
 	asl	r2
 	mov	r2,06(sp)
 	clr	r3
-L_193:
+L_195:
 	mov	06(sp),r2
 	add	$_board_copy,r2
 	add	r3,r2
@@ -2007,53 +2034,53 @@ L_193:
 	clc
 	rorb	r4
 	bit	r4,$01
-	beq	L_235
-L_196:
+	beq	L_237
+L_198:
 	mov	r1,r2
 	asl	r2
 	mov	r0,_cells_to_draw(r2)
 	inc	r3
 	cmp	r5,r3
-	bne	L_241
-	jmp	L_207
-L_241:
+	bne	L_243
+	jmp	L_209
+L_243:
 	add	04(sp),r0
 	inc	r1
-	br	L_193
-L_189:
+	br	L_195
+L_191:
 	mov	$016,r0
 	add	r4,r0
 	cmp	r2,r0
-	beq	L_192
+	beq	L_194
 	add	$034,r4
 	cmp	r2,r4
-	bne	L_189
-	br	L_192
-L_191:
+	bne	L_191
+	br	L_194
+L_193:
 	mov	$016,r0
 	add	r3,r0
 	cmp	r0,r1
-	beq	L_190
+	beq	L_192
 	add	$034,r3
 	cmp	r1,r3
-	bne	L_191
-	br	L_190
-L_235:
+	bne	L_193
+	br	L_192
+L_237:
 	movb	(r2),r2
 	clc
 	rorb	r2
 	asrb	r2
 	bit	r2,$01
-	bne	L_196
+	bne	L_198
 	inc	r3
 	cmp	r5,r3
-	beq	L_194
+	beq	L_196
 	add	04(sp),r0
-	br	L_193
-L_234:
+	br	L_195
+L_236:
 	mov	r1,r2
 	clr	r3
-L_195:
+L_197:
 	mov	r2,r1
 	inc	r1
 	mov	r2,r4
@@ -2062,7 +2089,7 @@ L_195:
 	mov	r3,r4
 	inc	r4
 	cmp	r4,r5
-	beq	L_194
+	beq	L_196
 	add	04(sp),r0
 	add	$02,r2
 	asl	r1
@@ -2070,30 +2097,30 @@ L_195:
 	add	$02,r3
 	add	04(sp),r0
 	cmp	r5,r3
-	bne	L_195
+	bne	L_197
 	mov	r2,r1
-L_194:
+L_196:
 	inc	010(sp)
 	dec	012(sp)
-	beq	L_242
-	jmp	L_199
-L_242:
-L_237:
+	beq	L_244
+	jmp	L_201
+L_244:
+L_239:
 	tst	r1
-	beq	L_186
+	beq	L_188
 	mov	r1,r2
 	dec	r2
 	cmp	r1,$01
-	bne	L_243
-	jmp	L_236
-L_243:
+	bne	L_245
+	jmp	L_238
+L_245:
 	asl	r1
 	mov	r1,010(sp)
 	mov	r1,r3
 	add	$_cells_to_draw-02,r3
 	mov	$___umodhi3,06(sp)
 	mov	r2,r5
-L_202:
+L_204:
 	jsr	pc,_lfsr
 	mov	r2,r1
 	inc	r1
@@ -2107,9 +2134,9 @@ L_202:
 	mov	r1,_cells_to_draw(r0)
 	dec	r2
 	add	$-02,r3
-	sob	r5,L_202
+	sob	r5,L_204
 	mov	_field_w,04(sp)
-L_201:
+L_203:
 	mov	$___udivhi3,r5
 	mov	010(sp),r2
 	add	$-02,r2
@@ -2118,7 +2145,7 @@ L_201:
 	inc	r2
 	mov	$_cells_to_draw,r1
 	mov	04(sp),r4
-L_203:
+L_205:
 	mov	(r1)+,r3
 	mov	_cell_sprite_addr,-(sp)
 	mov	r4,-(sp)
@@ -2141,10 +2168,10 @@ L_203:
 	add	$06,sp
 	mov	02(sp),r1
 	dec	r2
-	beq	L_244
-	jmp	L_221
-L_244:
-L_186:
+	beq	L_246
+	jmp	L_223
+L_246:
+L_188:
 	mov	$01,-(sp)
 	mov	_smileY,-(sp)
 	mov	_smileX,-(sp)
@@ -2169,22 +2196,22 @@ L_186:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_207:
+L_209:
 	inc	r1
 	inc	010(sp)
 	dec	012(sp)
-	beq	L_245
-	jmp	L_199
-L_245:
-	jmp	L_237
-L_221:
+	beq	L_247
+	jmp	L_201
+L_247:
+	jmp	L_239
+L_223:
 	mov	_field_w,r4
-	br	L_203
-L_236:
+	br	L_205
+L_238:
 	asl	r1
 	mov	r1,010(sp)
 	mov	$___umodhi3,06(sp)
-	br	L_201
+	br	L_203
 	.section	.rodata
 LC_6:
 	.byte 0131,0117,0125,040,0127,0111,0116,041,0
@@ -2198,21 +2225,21 @@ _checkWinCondition:
 	mov	r5,-(sp)
 	add	$-06,sp
 	tst	_field_w
-	ble	L_253
+	ble	L_255
 	mov	_field_h,04(sp)
 	tst	04(sp)
-	ble	L_253
+	ble	L_255
 	clr	(sp)
 	clr	r4
 	mov	$_board,r5
 	mov	_field_w,02(sp)
-L_250:
+L_252:
 	clr	r2
 	mov	(sp),r3
 	mul	$07,r3
 	asl	r3
 	mov	04(sp),r1
-L_249:
+L_251:
 	mov	r5,r0
 	add	r3,r0
 	add	r2,r0
@@ -2220,26 +2247,26 @@ L_249:
 	clc
 	rorb	r0
 	bit	r0,$01
-	bne	L_248
+	bne	L_250
 	inc	r4
-L_248:
+L_250:
 	inc	r2
-	sob	r1,L_249
+	sob	r1,L_251
 	inc	(sp)
 	dec	02(sp)
-	beq	L_257
-	jmp	L_250
-L_257:
-L_247:
+	beq	L_259
+	jmp	L_252
+L_259:
+L_249:
 	cmp	_total_mines,r4
-	beq	L_256
+	beq	L_258
 	add	$06,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_256:
+L_258:
 	movb	$01,_gameWon
 	movb	$01,_gameOver
 	clr	-(sp)
@@ -2263,9 +2290,9 @@ L_256:
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_253:
+L_255:
 	clr	r4
-	br	L_247
+	br	L_249
 	.section	.text.generateMines,"ax",@progbits
 	.even
 	.globl	_generateMines
@@ -2279,31 +2306,31 @@ _generateMines:
 	mov	r0,r3
 	clr	r2
 	tst	r2
-	bne	L_297
+	bne	L_299
 	tst	r3
 	cln
-L_297:
-	bne	L_259
+L_299:
+	bne	L_261
 	mov	$-066452,r2
 	mov	$-071536,r3
-L_259:
+L_261:
 	mov	r2,_g_seed
 	mov	r3,_g_seed+02
 	mov	_field_w,r5
 	mov	_field_h,012(sp)
 	mov	_total_mines,(sp)
 	tst	(sp)
-	ble	L_268
+	ble	L_270
 	mov	012(sp),r1
 	mul	r5,r1
 	mov	r1,r0
 	add	$-010,r0
 	mov	$01,010(sp)
 	cmp	r0,(sp)
-	bgt	L_298
-	jmp	L_294
-L_298:
-L_264:
+	bgt	L_300
+	jmp	L_296
+L_300:
+L_266:
 	mov	r5,r1
 	dec	r1
 	mov	r1,04(sp)
@@ -2317,7 +2344,7 @@ L_264:
 	add	036(sp),r1
 	mov	r1,06(sp)
 	mov	r5,016(sp)
-L_267:
+L_269:
 	mov	04(sp),-(sp)
 	clr	-(sp)
 	jsr	pc,_random_range
@@ -2327,18 +2354,18 @@ L_267:
 	jsr	pc,_random_range
 	add	$010,sp
 	cmp	r3,r5
-	bgt	L_265
+	bgt	L_267
 	cmp	06(sp),r5
-	blt	L_265
+	blt	L_267
 	mov	040(sp),r1
 	sub	010(sp),r1
 	cmp	r1,r0
-	bgt	L_265
+	bgt	L_267
 	mov	010(sp),r1
 	add	040(sp),r1
 	cmp	r1,r0
-	bge	L_266
-L_265:
+	bge	L_268
+L_267:
 	mov	r5,r1
 	asl	r1
 	asl	r1
@@ -2349,21 +2376,21 @@ L_265:
 	add	r0,r1
 	movb	(r1),r0
 	bit	r0,$01
-	bne	L_266
+	bne	L_268
 	bisb	$01,(r1)
 	inc	r4
-L_266:
-	cmp	(sp),r4
-	bgt	L_267
-	mov	016(sp),r5
 L_268:
+	cmp	(sp),r4
+	bgt	L_269
+	mov	016(sp),r5
+L_270:
 	tst	r5
-	ble	L_258
+	ble	L_260
 	mov	$02,r1
 	add	r5,r1
 	mov	$02,r0
 	tst	012(sp)
-	ble	L_263
+	ble	L_265
 	mov	$02,04(sp)
 	clr	r0
 	mov	012(sp),r1
@@ -2371,7 +2398,7 @@ L_268:
 	mov	r1,020(sp)
 	mov	r5,016(sp)
 	mov	r5,022(sp)
-L_262:
+L_264:
 	mov	$02,r5
 	mov	$07,r1
 	mul	r0,r1
@@ -2381,7 +2408,7 @@ L_262:
 	mov	020(sp),r3
 	sub	r5,r3
 	mov	022(sp),r4
-L_279:
+L_281:
 	mov	$-02,r0
 	add	r5,r0
 	mov	r0,(sp)
@@ -2390,41 +2417,41 @@ L_279:
 	add	(sp),r0
 	movb	(r0),r0
 	bit	r0,$01
-	beq	L_295
-L_269:
+	beq	L_297
+L_271:
 	inc	r5
-	sob	r3,L_279
+	sob	r3,L_281
 	dec	016(sp)
-	beq	L_299
-	jmp	L_290
-L_299:
-L_258:
+	beq	L_301
+	jmp	L_292
+L_301:
+L_260:
 	add	$024,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_290:
+L_292:
 	mov	04(sp),r0
 	dec	r0
 	inc	04(sp)
-	br	L_262
-L_263:
+	br	L_264
+L_265:
 	mov	r0,r2
 	inc	r2
 	cmp	r2,r1
-	beq	L_258
-L_296:
+	beq	L_260
+L_298:
 	cmp	r5,r0
-	beq	L_258
+	beq	L_260
 	add	$02,r0
 	mov	r0,r2
 	inc	r2
 	cmp	r2,r1
-	bne	L_296
-	br	L_258
-L_295:
+	bne	L_298
+	br	L_260
+L_297:
 	mov	04(sp),r1
 	add	$-03,r1
 	clr	02(sp)
@@ -2432,23 +2459,23 @@ L_295:
 	add	r5,r0
 	mov	r0,06(sp)
 	mov	r3,014(sp)
-L_270:
+L_272:
 	mov	06(sp),r0
 	cmp	r1,$-01
-	beq	L_273
-L_278:
+	beq	L_275
+L_280:
 	mov	r5,r2
 	sub	r0,r2
-L_271:
+L_273:
 	cmp	r4,r1
-	bgt	L_274
+	bgt	L_276
 	inc	r0
-	sob	r2,L_271
-L_272:
+	sob	r2,L_273
+L_274:
 	inc	r1
 	cmp	r1,04(sp)
-	bne	L_270
-L_277:
+	bne	L_272
+L_279:
 	mov	014(sp),r3
 	mov	010(sp),r1
 	add	$_board,r1
@@ -2462,36 +2489,36 @@ L_277:
 	bicb	$0170,r2
 	bisb	r0,r2
 	movb	r2,(r1)
-	br	L_269
-L_273:
+	br	L_271
+L_275:
 	mov	r0,r2
 	inc	r2
 	cmp	r2,r5
-	beq	L_272
+	beq	L_274
 	add	$02,r0
 	cmp	r5,r0
-	bne	L_273
+	bne	L_275
 	inc	r1
 	cmp	r1,04(sp)
-	bne	L_270
-	br	L_277
-L_274:
+	bne	L_272
+	br	L_279
+L_276:
 	mov	r0,r3
 	cmp	r0,$-01
-	beq	L_283
+	beq	L_285
 	cmp	012(sp),r0
-	bgt	L_275
+	bgt	L_277
 	inc	r0
 	cmp	r0,r5
-	bne	L_278
+	bne	L_280
 	inc	r1
 	cmp	r1,04(sp)
-	bne	L_270
-	br	L_277
-L_283:
+	bne	L_272
+	br	L_279
+L_285:
 	clr	r3
 	clr	r0
-L_275:
+L_277:
 	mov	r1,r2
 	asl	r2
 	asl	r2
@@ -2505,14 +2532,14 @@ L_275:
 	add	r2,02(sp)
 	inc	r0
 	cmp	r5,r0
-	bne	L_278
+	bne	L_280
 	inc	r1
 	cmp	r1,04(sp)
-	bne	L_270
-	br	L_277
-L_294:
+	bne	L_272
+	br	L_279
+L_296:
 	clr	010(sp)
-	jmp	L_264
+	jmp	L_266
 	.section	.rodata
 LC_7:
 	.byte 0102,0117,0117,0115,041,0
@@ -2527,17 +2554,17 @@ _openCell:
 	add	$-026,sp
 	mov	040(sp),r0
 	bis	042(sp),r0
-	bge	L_405
-	jmp	L_300
-L_405:
-	cmp	_field_w,040(sp)
-	bgt	L_406
-	jmp	L_300
-L_406:
-	cmp	_field_h,042(sp)
-	bgt	L_407
-	jmp	L_300
+	bge	L_407
+	jmp	L_302
 L_407:
+	cmp	_field_w,040(sp)
+	bgt	L_408
+	jmp	L_302
+L_408:
+	cmp	_field_h,042(sp)
+	bgt	L_409
+	jmp	L_302
+L_409:
 	mov	040(sp),r2
 	asl	r2
 	asl	r2
@@ -2550,22 +2577,22 @@ L_407:
 	clc
 	rorb	r0
 	bit	r0,$01
-	beq	L_408
-	jmp	L_300
-L_408:
+	beq	L_410
+	jmp	L_302
+L_410:
 	movb	(r2),r0
 	clc
 	rorb	r0
 	asrb	r0
 	bit	r0,$01
-	beq	L_409
-	jmp	L_300
-L_409:
+	beq	L_411
+	jmp	L_302
+L_411:
 	movb	(r2),r0
 	bit	r0,$01
-	beq	L_410
-	jmp	L_400
-L_410:
+	beq	L_412
+	jmp	L_402
+L_412:
 	mov	$01,-(sp)
 	mov	_smileY,-(sp)
 	mov	_smileX,-(sp)
@@ -2585,14 +2612,14 @@ L_410:
 	mov	$01,012(sp)
 	clr	06(sp)
 	mov	$_queue,r1
-	br	L_327
-L_310:
+	br	L_329
+L_312:
 	add	$02,r1
 	cmp	06(sp),012(sp)
-	blt	L_411
-	jmp	L_300
-L_411:
-L_327:
+	blt	L_413
+	jmp	L_302
+L_413:
+L_329:
 	inc	06(sp)
 	clr	r4
 	bisb	(r1),r4
@@ -2613,53 +2640,51 @@ L_327:
 	asrb	r0
 	asrb	r0
 	bit	r0,$017
-	bne	L_310
+	bne	L_312
 	mov	r4,r0
 	dec	r0
 	mov	$-01,r5
 	mov	r4,014(sp)
 	mov	r1,020(sp)
 	mov	r0,r1
-L_311:
+L_313:
 	mov	014(sp),r3
 	tst	r5
-	beq	L_325
+	beq	L_327
 	mov	r1,r3
-L_325:
+L_327:
 	mov	010(sp),r4
 	dec	r4
 	mov	$-01,r2
 	tst	r5
-	beq	L_392
+	beq	L_394
 	cmp	r3,$-01
-	bne	L_412
-	jmp	L_401
-L_412:
-L_392:
+	beq	L_403
+L_394:
 	mov	r1,(sp)
-L_366:
+L_368:
 	cmp	_field_w,r3
-	bgt	L_402
-L_323:
+	bgt	L_404
+L_325:
 	inc	r2
 	cmp	r2,$02
-	beq	L_390
-L_393:
+	beq	L_392
+L_395:
 	inc	r4
 	tst	r5
-	bne	L_366
-L_315:
+	bne	L_368
+L_317:
 	tst	r2
-	bne	L_366
+	bne	L_368
 	inc	r4
 	mov	$01,r2
 	cmp	_field_w,r3
-	ble	L_323
-L_402:
+	ble	L_325
+L_404:
 	cmp	r4,$-01
-	beq	L_320
+	beq	L_322
 	cmp	_field_h,r4
-	ble	L_323
+	ble	L_325
 	mov	r3,r0
 	asl	r0
 	asl	r0
@@ -2673,13 +2698,13 @@ L_402:
 	clc
 	rorb	r1
 	bit	r1,$01
-	bne	L_323
+	bne	L_325
 	movb	(r0),r1
 	clc
 	rorb	r1
 	asrb	r1
 	bit	r1,$01
-	bne	L_323
+	bne	L_325
 	bisb	$02,(r0)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
@@ -2700,24 +2725,22 @@ L_402:
 	inc	r2
 	add	$04,sp
 	cmp	r2,$02
-	bne	L_393
-L_390:
+	bne	L_395
+L_392:
 	mov	(sp),r1
-L_313:
+L_315:
 	inc	r5
 	inc	r1
 	cmp	r5,$02
-	bne	L_311
+	bne	L_313
 	mov	020(sp),r1
-	jmp	L_310
-L_308:
+	jmp	L_312
+L_310:
 	inc	r3
 	cmp	r3,_field_w
-	blt	L_303
-L_304:
-	clr	-(sp)
-	jsr	pc,_setOnFrame
-	clr	_frameCounter
+	blt	L_305
+L_306:
+	clr	_shakeStep
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
 	mov	$_printTop,r2
@@ -2729,33 +2752,33 @@ L_304:
 	mov	_smileY,-(sp)
 	mov	_smileX,-(sp)
 	jsr	pc,_drawSmile
-	add	$020,sp
-L_300:
+	add	$016,sp
+L_302:
 	add	$026,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_401:
-	cmp	r2,$01
-	beq	L_313
 L_403:
+	cmp	r2,$01
+	beq	L_315
+L_405:
 	mov	$01,r2
 	cmp	r2,$01
-	bne	L_403
-	br	L_313
-L_320:
+	bne	L_405
+	br	L_315
+L_322:
 	inc	r2
 	cmp	r2,$02
-	beq	L_390
+	beq	L_392
 	clr	r4
 	tst	r5
-	beq	L_413
-	jmp	L_366
-L_413:
-	jmp	L_315
-L_400:
+	beq	L_414
+	jmp	L_368
+L_414:
+	jmp	L_317
+L_402:
 	bisb	$02,(r2)
 	mov	$02,_innercellcolor
 	mov	042(sp),-(sp)
@@ -2767,51 +2790,51 @@ L_400:
 	add	$04,sp
 	clr	r3
 	tst	_field_w
-	ble	L_304
+	ble	L_306
 	mov	022(sp),r4
-L_303:
+L_305:
 	tst	_field_h
-	ble	L_308
+	ble	L_310
 	clr	r2
 	mov	$07,r5
 	mul	r3,r5
 	asl	r5
 	add	$_board,r5
-	br	L_307
-L_306:
+	br	L_309
+L_308:
 	movb	(r0),r0
 	clc
 	rorb	r0
 	asrb	r0
 	bit	r0,$01
-	bne	L_404
-L_305:
+	bne	L_406
+L_307:
 	inc	r2
 	cmp	r2,_field_h
-	bge	L_308
-L_307:
+	bge	L_310
+L_309:
 	mov	r5,r0
 	add	r2,r0
 	movb	(r0),r1
 	clc
 	rorb	r1
 	bit	r1,$01
-	bne	L_305
+	bne	L_307
 	movb	(r0),r1
 	bit	r1,$01
-	beq	L_306
+	beq	L_308
 	bisb	$02,(r0)
 	mov	r2,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,(r4)
 	add	$04,sp
-	br	L_305
-L_404:
+	br	L_307
+L_406:
 	mov	r2,-(sp)
 	mov	r3,-(sp)
 	jsr	pc,_drawWrongFlag
 	add	$04,sp
-	br	L_305
+	br	L_307
 	.section	.text.processMenuClick,"ax",@progbits
 	.even
 	.globl	_processMenuClick
@@ -2819,19 +2842,19 @@ _processMenuClick:
 	mov	02(sp),r0
 	add	$-0360,r0
 	cmp	r0,$0240
-	bhi	L_414
+	bhi	L_415
 	mov	04(sp),r0
 	jsr	pc,_processMenuClick.part.0
-L_414:
+L_415:
 	rts	pc
 	.section	.text.releaseCurrentCell,"ax",@progbits
 	.even
 	.globl	_releaseCurrentCell
 _releaseCurrentCell:
 	tstb	_hasCurrentCell
-	bne	L_418
+	bne	L_419
 	rts	pc
-L_418:
+L_419:
 	jsr	pc,_hideMouse
 	clr	r0
 	bisb	_currentCell+01,r0
@@ -2857,73 +2880,73 @@ _processClick:
 	add	$-014,sp
 	mov	_currentState,r0
 	tst	r0
-	bne	L_420
+	bne	L_421
 	tstb	026(sp)
-	bne	L_419
+	bne	L_420
 	tstb	030(sp)
-	beq	L_419
+	beq	L_420
 	mov	022(sp),r0
 	add	$-0360,r0
 	cmp	r0,$0240
-	bhi	L_419
+	bhi	L_420
 	mov	024(sp),r0
 	jsr	pc,_processMenuClick.part.0
-L_419:
+L_420:
 	add	$014,sp
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_420:
+L_421:
 	cmp	022(sp),_smileX
-	blt	L_457
-	jmp	L_453
-L_457:
-L_424:
-	tstb	_gameOver
-	bne	L_419
-	cmp	022(sp),_offset_x
-	bge	L_458
-	jmp	L_426
+	blt	L_458
+	jmp	L_454
 L_458:
-	cmp	024(sp),_offset_y
+L_425:
+	tstb	_gameOver
+	bne	L_420
+	cmp	022(sp),_offset_x
 	bge	L_459
-	jmp	L_426
+	jmp	L_427
 L_459:
+	cmp	024(sp),_offset_y
+	bge	L_460
+	jmp	L_427
+L_460:
 	mov	022(sp),r0
 	sub	_offset_x,r0
 	ash	$-04,r0	
 	cmp	r0,_field_w
-	blt	L_460
-	jmp	L_426
-L_460:
+	blt	L_461
+	jmp	L_427
+L_461:
 	mov	024(sp),r1
 	sub	_offset_y,r1
 	ash	$-04,r1	
 	cmp	r1,_field_h
-	blt	L_461
-	jmp	L_426
-L_461:
+	blt	L_462
+	jmp	L_427
+L_462:
 	clr	r2
 	bisb	_currentCell,r2
 	cmp	r0,r2
-	bne	L_462
-	jmp	L_454
-L_462:
-L_428:
-	tstb	030(sp)
 	bne	L_463
-	jmp	L_426
+	jmp	L_455
 L_463:
+L_429:
+	tstb	030(sp)
+	bne	L_464
+	jmp	L_427
+L_464:
 	mov	r0,(sp)
 	mov	r1,02(sp)
 	jsr	pc,_hideMouse
 	mov	(sp),r0
 	mov	02(sp),r1
 	tstb	026(sp)
-	bne	L_464
-	jmp	L_430
-L_464:
-L_434:
+	bne	L_465
+	jmp	L_431
+L_465:
+L_435:
 	mov	r0,r2
 	asl	r2
 	asl	r2
@@ -2938,16 +2961,16 @@ L_434:
 	clc
 	rorb	r3
 	bit	r3,$01
-	bne	L_435
+	bne	L_436
 	movb	@06(sp),r3
 	clc
 	rorb	r3
 	asrb	r3
 	bit	r3,$01
-	bne	L_436
+	bne	L_437
 	cmp	_flags,_total_mines
-	bge	L_435
-L_436:
+	bge	L_436
+L_437:
 	mov	010(sp),r2
 	asl	r2
 	add	$_board,r2
@@ -2969,11 +2992,11 @@ L_436:
 	asrb	r0
 	add	$04,sp
 	bit	r0,$01
-	bne	L_465
-	jmp	L_441
-L_465:
+	bne	L_466
+	jmp	L_442
+L_466:
 	mov	$01,r0
-L_437:
+L_438:
 	add	_flags,r0
 	mov	r0,_flags
 	mov	_total_mines,r1
@@ -2985,39 +3008,39 @@ L_437:
 	mov	_offset_x,-(sp)
 	jsr	pc,_drawNumberDisplay
 	add	$06,sp
-L_435:
+L_436:
 	jsr	pc,_showMouse
-	jmp	L_419
-L_453:
+	jmp	L_420
+L_454:
 	mov	_smileX,r0
 	add	$033,r0
 	cmp	022(sp),r0
-	ble	L_466
-	jmp	L_424
-L_466:
-	cmp	024(sp),_smileY
-	bge	L_467
-	jmp	L_424
+	ble	L_467
+	jmp	L_425
 L_467:
+	cmp	024(sp),_smileY
+	bge	L_468
+	jmp	L_425
+L_468:
 	mov	_smileY,r0
 	add	$033,r0
 	cmp	024(sp),r0
-	ble	L_468
-	jmp	L_424
-L_468:
-	tstb	_hasCurrentCell
-	beq	L_469
-	jmp	L_455
+	ble	L_469
+	jmp	L_425
 L_469:
-L_425:
-	tstb	030(sp)
-	bne	L_470
-	jmp	L_419
+	tstb	_hasCurrentCell
+	beq	L_470
+	jmp	L_456
 L_470:
-	tstb	026(sp)
-	beq	L_471
-	jmp	L_419
+L_426:
+	tstb	030(sp)
+	bne	L_471
+	jmp	L_420
 L_471:
+	tstb	026(sp)
+	beq	L_472
+	jmp	L_420
+L_472:
 	jsr	pc,_hideMouse
 	mov	_smileY,r2
 	add	$034,r2
@@ -3056,12 +3079,12 @@ L_471:
 	jsr	pc,_drawInitialBoard
 	jsr	pc,_showMouse
 	add	$034,sp
-	jmp	L_419
-L_426:
+	jmp	L_420
+L_427:
 	tstb	_hasCurrentCell
-	bne	L_472
-	jmp	L_419
-L_472:
+	bne	L_473
+	jmp	L_420
+L_473:
 	jsr	pc,_hideMouse
 	clr	r0
 	bisb	_currentCell+01,r0
@@ -3077,27 +3100,27 @@ L_472:
 	jsr	pc,_showMouse
 	clrb	_hasCurrentCell
 	add	$012,sp
-	jmp	L_419
-L_454:
+	jmp	L_420
+L_455:
 	clr	r3
 	bisb	_currentCell+01,r3
 	cmp	r1,r3
-	beq	L_473
-	jmp	L_428
-L_473:
+	beq	L_474
+	jmp	L_429
+L_474:
 	mov	r0,(sp)
 	mov	r1,02(sp)
 	jsr	pc,_hideMouse
 	mov	(sp),r0
 	mov	02(sp),r1
 	tstb	026(sp)
-	beq	L_433
+	beq	L_434
 	tstb	030(sp)
-	bne	L_474
+	bne	L_475
+	jmp	L_436
+L_475:
 	jmp	L_435
-L_474:
-	jmp	L_434
-L_430:
+L_431:
 	mov	r0,r3
 	asl	r3
 	asl	r3
@@ -3112,17 +3135,17 @@ L_430:
 	rorb	r2
 	asrb	r2
 	bit	r2,$01
-	beq	L_475
-	jmp	L_435
-L_475:
+	beq	L_476
+	jmp	L_436
+L_476:
 	movb	(r3),r2
 	clc
 	rorb	r2
 	bit	r2,$01
-	beq	L_476
-	jmp	L_435
-L_476:
-L_439:
+	beq	L_477
+	jmp	L_436
+L_477:
+L_440:
 	mov	r1,r3
 	ash	$010,r3	
 	mov	r3,06(sp)
@@ -3153,8 +3176,8 @@ L_439:
 	jsr	pc,_drawPressedButton
 	movb	$01,_hasCurrentCell
 	add	$016,sp
-	jmp	L_435
-L_455:
+	jmp	L_436
+L_456:
 	jsr	pc,_hideMouse
 	clr	r0
 	bisb	_currentCell+01,r0
@@ -3170,8 +3193,8 @@ L_455:
 	jsr	pc,_showMouse
 	clrb	_hasCurrentCell
 	add	$012,sp
-	jmp	L_425
-L_433:
+	jmp	L_426
+L_434:
 	mov	r0,r3
 	asl	r3
 	asl	r3
@@ -3186,40 +3209,40 @@ L_433:
 	rorb	r2
 	asrb	r2
 	bit	r2,$01
-	beq	L_477
-	jmp	L_435
-L_477:
+	beq	L_478
+	jmp	L_436
+L_478:
 	movb	(r3),r2
 	clc
 	rorb	r2
 	bit	r2,$01
-	beq	L_478
-	jmp	L_435
-L_478:
-	tstb	030(sp)
-	bne	L_439
-	tstb	_hasCurrentCell
-	bne	L_479
-	jmp	L_435
+	beq	L_479
+	jmp	L_436
 L_479:
+	tstb	030(sp)
+	bne	L_440
+	tstb	_hasCurrentCell
+	bne	L_480
+	jmp	L_436
+L_480:
 	clrb	_hasCurrentCell
 	tstb	_firstClick
-	bne	L_456
-L_440:
+	bne	L_457
+L_441:
 	mov	r1,-(sp)
 	mov	r0,-(sp)
 	jsr	pc,_openCell
 	add	$04,sp
 	tstb	_gameOver
-	beq	L_480
-	jmp	L_435
-L_480:
+	beq	L_481
+	jmp	L_436
+L_481:
 	jsr	pc,_checkWinCondition
-	jmp	L_435
-L_441:
+	jmp	L_436
+L_442:
 	mov	$-01,r0
-	jmp	L_437
-L_456:
+	jmp	L_438
+L_457:
 	mov	r1,-(sp)
 	mov	r0,-(sp)
 	mov	r0,04(sp)
@@ -3231,7 +3254,7 @@ L_456:
 	add	$06,sp
 	mov	02(sp),r1
 	mov	(sp),r0
-	br	L_440
+	br	L_441
 	.section	.text.initCellSprite,"ax",@progbits
 	.even
 	.globl	_initCellSprite
@@ -3271,19 +3294,19 @@ _main:
 	jsr	pc,(r2)
 	jsr	pc,_initMouse
 	tstb	r0
-	bne	L_513
-L_482:
+	bne	L_516
+L_483:
 	add	$014,sp
 	mov	(sp)+,r3
 	mov	(sp)+,r2
 	rts	pc
-L_513:
+L_516:
 	jsr	pc,_initKeyb
 	tstb	r0
-	beq	L_482
+	beq	L_483
 	jsr	pc,_initGraph
 	tstb	r0
-	beq	L_482
+	beq	L_483
 	mov	$_OnMouseEvent,-(sp)
 	jsr	pc,_setOnClick
 	mov	$_OnKeyEvent,-(sp)
@@ -3309,20 +3332,20 @@ L_513:
 	mov	$_printBottom,04(sp)
 	mov	$_hideMouse,012(sp)
 	cmp	r0,$02
-	bne	L_486
-	br	L_493
-L_489:
+	bne	L_487
+	br	L_494
+L_490:
 	mov	_currentState,r0
 	cmp	r0,$01
-	beq	L_514
-L_494:
+	beq	L_517
+L_495:
 	mov	_currentState,r0
 	cmp	r0,$02
-	beq	L_493
-L_486:
+	beq	L_494
+L_487:
 	mov	_currentState,r0
 	tst	r0
-	bne	L_489
+	bne	L_490
 	clr	-(sp)
 	jsr	pc,_setOnFrame
 	clr	_frameCounter
@@ -3338,13 +3361,13 @@ L_486:
 	mov	$022,-(sp)
 	jsr	pc,@022(sp)
 	add	$016,sp
-L_491:
+L_492:
 	mov	_currentState,r0
 	tst	r0
-	bne	L_494
+	bne	L_495
 	movb	_hasPendingClick,r0
 	tstb	r0
-	beq	L_491
+	beq	L_492
 	clrb	_hasPendingClick
 	movb	_pendingDown,07(sp)
 	movb	_pendingLeft,r0
@@ -3358,8 +3381,8 @@ L_491:
 	mov	r1,-(sp)
 	jsr	pc,_processClick
 	add	$010,sp
-	br	L_491
-L_493:
+	br	L_492
+L_494:
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
 	jsr	pc,_printTop
@@ -3373,34 +3396,36 @@ L_493:
 	mov	_cell_sprite_addr,r0
 	add	$010,sp
 	tst	r0
-	bne	L_515
+	bne	L_518
 	jsr	pc,(r2)
-	jmp	L_482
-L_514:
+	jmp	L_483
+L_517:
 	jsr	pc,@012(sp)
 	jsr	pc,_clearScreen
 	clrb	_initBySmile
 	jsr	pc,_drawInitialBoard
 	clrb	_hasPendingClick
 	jsr	pc,_showMouse
-L_498:
+L_501:
 	mov	_currentState,r0
 	cmp	r0,$01
-	bne	L_494
+	bne	L_495
 	mov	_frameCounter,r0
 	cmp	r0,$061
-	blos	L_496
+	blos	L_498
 	mov	_frameCounter,r0
 	add	$-062,r0
 	mov	r0,_frameCounter
+	tstb	_gameOver
+	bne	L_498
 	mov	_seconds,r0
 	inc	r0
 	mov	r0,r1
 	cmp	r0,$01747
-	ble	L_497
+	ble	L_500
 	mov	$01747,r1
 	mov	r1,r0
-L_497:
+L_500:
 	mov	r1,_seconds
 	mov	r0,-(sp)
 	mov	_offset_y,r3
@@ -3413,10 +3438,10 @@ L_497:
 	mov	r0,-(sp)
 	jsr	pc,_drawNumberDisplay
 	add	$06,sp
-L_496:
+L_498:
 	movb	_hasPendingClick,r0
 	tstb	r0
-	beq	L_498
+	beq	L_501
 	clrb	_hasPendingClick
 	movb	_pendingDown,07(sp)
 	movb	_pendingLeft,r0
@@ -3430,16 +3455,16 @@ L_496:
 	mov	r1,-(sp)
 	jsr	pc,_processClick
 	add	$010,sp
-	br	L_498
-L_515:
+	br	L_501
+L_518:
 	mov	r0,-(sp)
 	jsr	pc,_freememPPU
 	add	$02,sp
 	jsr	pc,(r2)
-	jmp	L_482
-	.section	.rodata.CSWTCH.198,"a"
+	jmp	L_483
+	.section	.rodata.CSWTCH.203,"a"
 	.even
-_CSWTCH.198:
+_CSWTCH.203:
 	.word	01
 	.word	04
 	.word	02
@@ -3453,6 +3478,39 @@ _palette:
 	.even
 _cells_to_draw:
 	.=.+ 02140
+	.globl	_shakeStep
+	.section	.data.shakeStep,"aw"
+	.even
+_shakeStep:
+	.word	-01
+	.globl	_shakePattern
+	.section	.rodata.shakePattern,"a"
+	.even
+_shakePattern:
+	.word	03
+	.word	03
+	.word	0
+	.word	0
+	.word	02
+	.word	02
+	.word	0
+	.word	0
+	.word	01
+	.word	01
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
+	.word	0
 	.globl	_frameCounter
 	.section	.bss.frameCounter,"aw",@nobits
 	.even

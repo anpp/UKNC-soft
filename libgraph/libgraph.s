@@ -1,7 +1,7 @@
 .text
 .globl _initGraph, _finishGraph, _clearScreen, _putPixel, _getPixel, _printTop, _printBottom, _invertScreen, _line, _fillRect
 .globl _putChar, _putText, _circle, _fillCircle
-.globl _getFrameCount, _setOnFrame, _setPalette, _pauseGraph, _copySprite, _drawSprite
+.globl _getFrameCount, _setOnFrame, _setPalette, _pauseGraph, _copySprite, _drawSprite, _setScreenShift
 
 
 rsk2 = 0176674
@@ -32,6 +32,7 @@ boldvalue: .word 0
 
 received_color: .word   -1
 offsetV:    .word   0   //адрес верхней видеостроки пользовательского экрана
+ShakeShift: .word   0   //вертикальный сдвиг экрана пользователя в строках (для SetScreenShiftPPU)
 
 SavePS:      .word 0
 FrameCount:  .word 0
@@ -60,6 +61,7 @@ running_proc:   .word 0   //слово флагов для запуска под
 04000 - FillCirclePPU
 010000 - SetPalettePPU
 020000 - DrawSpritePPU
+040000 - SetScreenShiftPPU
 .
 .
 .
@@ -131,6 +133,7 @@ _initGraph:
     PatchAddressesLabels $PixelX,        PixelXLabel
     PatchAddressesLabels $CharAddresses, CharAddressesLabel
     PatchAddressesLabels $boldvalue,     boldvalueLabel
+    PatchAddressesLabels $ShakeShift,    ShakeShiftLabel
 
     mput  mp
     bne 1f
@@ -200,6 +203,18 @@ _finishGraph:
     movb  $2, command
     mput  mp
     rts   pc
+
+//вертикальный сдвиг экрана пользователя (аргумент - число строк)
+//запуск SetScreenShiftPPU в ПП, ожидание выполнения
+_setScreenShift:
+    mov  2(sp), r0         //параметр - сдвиг в строках
+    mov  r0, ShakeShift
+    bis  $040000, running_proc
+1:
+    bit  $040000, running_proc
+    bne  1b
+
+    rts  pc
 
 _pauseGraph:
     mov   2(sp), r0         //параметр - true - pause, false - start
@@ -626,6 +641,9 @@ PixelXLabel = . + 2
     mov  $0, PixelXPPU
 PixelShiftLabel = . + 2
     mov  $0, PixelShift
+ShakeShiftLabel = . + 2
+    mov  $0, ShakeShiftPPU
+
 
     mov  @$02476, r0
     mov  @r0, offsetVPPU
@@ -795,6 +813,13 @@ end_fillcircle:
     bic $020000, @r5        //DrawSpritePPU выполнена 
 
 15:
+    asr (sp)               //Проверка на SetScreenShiftPPU
+    bcc 16f
+    jsr pc, SetScreenShiftPPU
+    mov RunProcPPU, @r4
+    bic $040000, @r5        //SetScreenShiftPPU выполнена 
+
+16:
     tst (sp)+ 
     jmp MainPPU
 100:    
@@ -802,6 +827,30 @@ end_fillcircle:
 
     mov RunProcPPU, @r4
     bic $0100000, @r5         //MainPPU выполнена 
+    rts  pc
+
+//=========================SetScreenShiftPPU========================================
+/;Вертикальный сдвиг экрана пользователя: изменение начального адреса списка
+/;видеострок. В слово "начальный адрес" разделителя ($02476) записывается
+/;новый адрес: $02500 + сдвиг_строк*4 (одна запись списка = 4 байта = одна строка).
+/;Сдвиг не может быть отрицательным: $02500-4 = разделитель, $02500-8 = регистр
+/;цвета, цепочка пойдёт по мусору -> зависание. При сдвиге вверх последние N строк
+/;экрана берутся за пределами списка ($02500+286*4 = $04670 и далее - до отрисовки
+/;там чёрное, для игры это приемлемо).
+SetScreenShiftPPU:
+    mov  ShakeShiftPPU, @r4   /;окно на переменную ShakeShift
+    mov  @r5, r1              /;r1 = сдвиг в строках
+    bge  1f                   /;0 и больше - оставляем
+    clr  r1                   /;отрицательный - прижать к 0 (вниз сдвиг запрещён:
+                              /;$02500-4 = разделитель, $02500-8 = регистр цвета,
+                              /;цепочка пойдёт по мусору -> зависание)
+1:
+    mov  $02500, r0           /;r0 = начало списка строк экрана пользователя
+    add  r1, r1               /;строки -> байты
+    add  r1, r1               /;(одна запись списка = 4 байта = одна строка)
+    add  r0, r1               /;r1 = новый начальный адрес списка
+    mov  $02476, r2           /;r2 = адрес слова "начальный адрес" разделителя
+    mov  r1, (r2)             /;установить новый начальный адрес цепочки
     rts  pc
 
 
@@ -1813,6 +1862,7 @@ PixelColor: .word 0
 LineColorPPU:  .word 0
 PixelXPPU:     .word 0
 PixelShift:    .word 0
+ShakeShiftPPU: .word 0    /;адрес (>>1) переменной ShakeShift в памяти ЦП
 
 FntTable: .word 0117430
 

@@ -97,9 +97,39 @@ int offset_x, offset_y;
 
 volatile unsigned int frameCounter = 0;
 
+// ВЗРЫВ МИНЫ: вертикальная тряска экрана (величина сдвига в строках, шаг = 1 кадр).
+// Только ПОЛОЖИТЕЛЬНЫЕ значения: отрицательный сдвиг в ПП запрещён (цепочка списка
+// видеострок уйдёт ниже $02500 - в разделитель и регистры управления -> зависание).
+// Экран дёргается вверх, снизу появляется чёрная полоса.
+#define SHAKE_STEPS 24
+const int shakePattern[SHAKE_STEPS] = {
+      3,  3,  0,  0,  2,  2,  0,  0,
+      1,  1,  0,  0,  0,  0,  0,  0,
+      0,  0,  0,  0,  0,  0,  0,  0
+};
+volatile int shakeStep = -1;   // -1 = тряски нет; 0..SHAKE_STEPS-1 = идёт тряска
+
+void stopTimer();   //определение ниже
+
 void OnFrameEvent()
 {
     frameCounter++;
+
+    if (shakeStep >= 0)
+    {
+        if (shakeStep < SHAKE_STEPS)
+        {
+            setScreenShift(shakePattern[shakeStep]);   // величина в строках
+            shakeStep++;
+        }
+        else
+        {
+            // тряска закончена - вернуть экран и остановить таймер
+            setScreenShift(0);
+            shakeStep = -1;
+            stopTimer();
+        }
+    }
 }
 
 void stopTimer()
@@ -327,6 +357,9 @@ void drawInitialBoard()
     printTop(15, menuLabels[currentMode]);
 
     stopTimer();
+    //сброс тряски экрана (на случай перезапуска во время/после взрыва)
+    shakeStep = -1;
+    setScreenShift(0);
 
     printBottom(1, emptystr);
     printBottom(1, "LOADING...");
@@ -504,7 +537,9 @@ void openCell(int startX, int startY)
                 }
             }
         }
-        stopTimer();
+        // не останавливаем таймер сразу - запустить анимацию тряски;
+        // по её окончании OnFrameEvent сам вызовет stopTimer()
+        shakeStep = 0;
         printTop(1, emptystr);
         printTop(1, "BOOM!");
         drawSmile(smileX, smileY, SMILE_DEAD);
@@ -819,11 +854,16 @@ void main()
                 if (frameCounter >= 50)
                 {
                     frameCounter -= 50;
-                    seconds++;
-        
-                    if (seconds > 999) seconds = 999;
 
-                    drawNumberDisplay(offset_x + (field_w * CELL_SIZE) - TOTALWIDTH, offset_y - TOTALHEIGHT, seconds);
+                    // не обновлять счётчик времени, пока идёт тряска/проигрыш
+                    if (!gameOver)
+                    {
+                        seconds++;
+            
+                        if (seconds > 999) seconds = 999;
+
+                        drawNumberDisplay(offset_x + (field_w * CELL_SIZE) - TOTALWIDTH, offset_y - TOTALHEIGHT, seconds);
+                    }
                 }
                 if(hasPendingClick)
                 {
