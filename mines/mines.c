@@ -56,6 +56,7 @@ typedef struct
 } Point;
 
 unsigned int cell_sprite_addr = 0;
+unsigned int opened_cell_sprite_addr = 0;
 
 Point currentCell;
 bool  hasCurrentCell = false;
@@ -103,9 +104,9 @@ volatile unsigned int frameCounter = 0;
 // Экран дёргается вверх, снизу появляется чёрная полоса.
 #define SHAKE_STEPS 24
 const int shakePattern[SHAKE_STEPS] = {
+      5,  5,  0,  0,  4,  4,  0,  0,
       3,  3,  0,  0,  2,  2,  0,  0,
-      1,  1,  0,  0,  0,  0,  0,  0,
-      0,  0,  0,  0,  0,  0,  0,  0
+      1,  1,  0,  0,  0,  0,  0,  0
 };
 volatile int shakeStep = -1;   // -1 = тряски нет; 0..SHAKE_STEPS-1 = идёт тряска
 
@@ -293,14 +294,20 @@ void drawCell(int cx, int cy)
     
     if(!Cell_isOpen(c))
     {
-        drawButton(x1, y1, x2, y2);
+        //drawButton(x1, y1, x2, y2);
+        drawSprite(x1, y1, cell_sprite_addr);
         if (Cell_isFlagged(c))
             drawFlag(x1 + 8, y1 + 4);
     } 
     else
     {
-        fillRect(x1, y1, x2, y2, innercellcolor);
-        rect(x1, y1, x2, y2, COLOR_BLACK);
+        if(innercellcolor == COLOR_RED)
+        {
+           fillRect(x1, y1, x2, y2, innercellcolor);
+           rect(x1, y1, x2, y2, COLOR_BLACK);
+        }
+        else
+           drawSprite(x1, y1, opened_cell_sprite_addr);
 
         if (Cell_isMine(c))
         {
@@ -790,13 +797,26 @@ void OnKeyEvent(bool Up, unsigned char key_code)
 }
 
 
-void initCellSprite(void)
+void initCellSprites(void)
 {
+//  закрытая клетка
     drawButton(0, 0, CELL_SIZE - 1, CELL_SIZE - 1);
 
     pauseGraph(true);
     cell_sprite_addr = getmemPPU(128);
     copySprite(0100000, cell_sprite_addr);
+
+    pauseGraph(false);
+
+//  открытая клетка
+    fillRect(0, 0, CELL_SIZE - 1, CELL_SIZE - 1, innercellcolor);
+    rect(0, 0, CELL_SIZE - 1, CELL_SIZE - 1, COLOR_BLACK);
+
+    pauseGraph(true);
+
+    opened_cell_sprite_addr = getmemPPU(128);
+    copySprite(0100000, opened_cell_sprite_addr);
+
     pauseGraph(false);
 }
 
@@ -814,7 +834,7 @@ void main()
     
     //незаметное "мгновенное" заполнение черным
     unsigned long tmpPalette = setPalette(0, 0);
-    initCellSprite();
+    initCellSprites();
     clearScreen();
     setPalette((tmpPalette >> 16) & 65535, tmpPalette & 65535);
 
@@ -886,6 +906,8 @@ void main()
      
     if(cell_sprite_addr)
       freememPPU(cell_sprite_addr);
+    if(opened_cell_sprite_addr)
+      freememPPU(opened_cell_sprite_addr);
 
     resetScreen();
 }

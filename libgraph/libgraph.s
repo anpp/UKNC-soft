@@ -134,6 +134,7 @@ _initGraph:
     PatchAddressesLabels $CharAddresses, CharAddressesLabel
     PatchAddressesLabels $boldvalue,     boldvalueLabel
     PatchAddressesLabels $ShakeShift,    ShakeShiftLabel
+    PatchAddressesLabels $addr_spr,      addr_sprLabel
 
     mput  mp
     bne 1f
@@ -240,14 +241,14 @@ _pauseGraph:
     mov   (sp)+, addrPP
 
 3:
-    mov   r0, paused         //новое состояние
+    mov   r0, paused         //;новое состояние
     rts   pc
 
 
 _copySprite:
     mov   2(sp), addr_from
     mov   4(sp), addr_to
-    //запустить copySpritePPU
+    //;запустить copySpritePPU
     mov   addrPP, -(sp)
     mov   @sp, r1
     add   $(copySpritePPU - pp.beg), r1
@@ -643,7 +644,8 @@ PixelShiftLabel = . + 2
     mov  $0, PixelShift
 ShakeShiftLabel = . + 2
     mov  $0, ShakeShiftPPU
-
+addr_sprLabel  = . + 2
+    mov  $0, addr_sprPPU
 
     mov  @$02476, r0
     mov  @r0, offsetVPPU
@@ -1813,13 +1815,10 @@ SetPalettePPU:
 //===============================DrawSpritePPU=======================================
 DrawSpritePPU:
     mov PixelAddr, @r4
-    mov @r5, r0          //В r0 готовый адрес из ЦП
+    mov @r5, r0          //;В r0 готовый адрес из ЦП
 
-    mov  $addr_spr, r1
-    clc
-    ror  r1
-    mov  r1, @r4
-    mov  @r5, r1          //r1 - адрес памяти для спрайта
+    mov  addr_sprPPU, @r4
+    mov  @r5, r1          //;r1 - адрес памяти для спрайта
 
     mov  $0177012, r3
     mov  $16, r2
@@ -1864,6 +1863,7 @@ LineColorPPU:  .word 0
 PixelXPPU:     .word 0
 PixelShift:    .word 0
 ShakeShiftPPU: .word 0    /;адрес (>>1) переменной ShakeShift в памяти ЦП
+addr_sprPPU:   .word 0
 
 FntTable: .word 0117430
 
