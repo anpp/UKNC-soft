@@ -519,6 +519,12 @@ void openCell(int startX, int startY)
         drawCell(startX, startY);
         innercellcolor = COLOR_WHITE;
         gameOver = true;
+        // не останавливаем таймер сразу - запустить анимацию тряски;
+        // по её окончании OnFrameEvent сам вызовет stopTimer()
+        shakeStep = 0;
+        printTop(1, emptystr);
+        printTop(1, "BOOM!");
+
         for (int i = 0; i < field_w; i++)
         {
             for (int j = 0; j < field_h; j++)
@@ -537,11 +543,6 @@ void openCell(int startX, int startY)
                 }
             }
         }
-        // не останавливаем таймер сразу - запустить анимацию тряски;
-        // по её окончании OnFrameEvent сам вызовет stopTimer()
-        shakeStep = 0;
-        printTop(1, emptystr);
-        printTop(1, "BOOM!");
         drawSmile(smileX, smileY, SMILE_DEAD);
         return;
     }
