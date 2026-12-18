@@ -77,4 +77,3 @@ typedef struct Sprite {
 #define STATE_EXPLODE 3
 #define STATE_WAIT 4
 #define STATE_GAMEOVER 5
-#define USE_COLORS

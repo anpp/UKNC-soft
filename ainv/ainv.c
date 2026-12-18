@@ -293,25 +293,20 @@ int main(void) {
     random_init((unsigned long)getFrameCount() + 0x9E37UL);
     cbreak();
     noecho();
-#ifdef USE_COLORS
     curs_set(0); // hide cursor
-#endif
 #ifdef USE_KEYS
     keypad(stdscr, TRUE);
 #endif
-#ifdef USE_COLORS
-    if (has_colors()) {
-        start_color();
-        init_pair(0, COLOR_BLACK, COLOR_BLACK);
-        init_pair(1, COLOR_GREEN, COLOR_BLACK);
-        init_pair(2, COLOR_RED, COLOR_BLACK);
-        init_pair(3, COLOR_CYAN, COLOR_BLACK);
-        init_pair(4, COLOR_WHITE, COLOR_BLACK);
-        init_pair(5, COLOR_MAGENTA, COLOR_BLACK);
-        init_pair(6, COLOR_BLUE, COLOR_BLACK);
-        init_pair(7, COLOR_YELLOW, COLOR_BLACK);
-    }
-#endif
+    start_color();
+    init_pair(0, COLOR_BLACK, COLOR_BLACK);
+    init_pair(1, COLOR_GREEN, COLOR_BLACK);
+    init_pair(2, COLOR_RED, COLOR_BLACK);
+    init_pair(3, COLOR_CYAN, COLOR_BLACK);
+    init_pair(4, COLOR_WHITE, COLOR_BLACK);
+    init_pair(5, COLOR_MAGENTA, COLOR_BLACK);
+    init_pair(6, COLOR_BLUE, COLOR_BLACK);
+    init_pair(7, COLOR_YELLOW, COLOR_BLACK);
+
     game.screenCols = COLS;
 
 
@@ -364,9 +359,7 @@ int main(void) {
 void paintShelters() {
     int n, y, x;
 
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(1));
-#endif
+    attron(COLOR_PAIR(1));
     n = 0;
     for (y = 0; y < SHELTER_HEIGHT; y++) {
         move(LINES - 1 - SHELTER_HEIGHT - GUNNER_HEIGHT + y, 0);
@@ -456,9 +449,7 @@ void handleTimer(int signal) {
     if (ma.x > 0) {
         int i;
         
-#ifdef USE_COLORS
-        if (has_colors()) attron(COLOR_PAIR(2));
-#endif
+        attron(COLOR_PAIR(2));
         if (ma.pointsTimer != 0) {
             // ma has been shot and is now just showing points
             if (ma.pointsTimer++ == 20) {
@@ -558,10 +549,9 @@ void handleTimer(int signal) {
         }
     }
 
-#ifdef USE_COLORS
+
     // use white for missiles and bombs
-    if (has_colors()) attron(COLOR_PAIR(4));
-#endif
+    attron(COLOR_PAIR(4));
 
     // handle bomb movements
     for (b = aliens.headBomb; b != NULL; ) {
@@ -795,9 +785,8 @@ void cleanUp() {
 
 void paintGunner() {
     int i;
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(1));
-#endif
+
+    attron(COLOR_PAIR(1));
     for (i = 0; i < GUNNER_HEIGHT; i++) {
         move(LINES - GUNNER_HEIGHT + i, gun.x - (GUNNER_WIDTH / 2));
         if (game.state == STATE_PLAY) {
@@ -828,9 +817,7 @@ void removeAlien(int y, int x) {
 }
 
 void paintScore() {
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(4));
-#endif
+    attron(COLOR_PAIR(4));
     if (aliens.y > 0) {
         /* The static part of the line is drawn once; clear() resets
            score_line_initialized. Number fields are at fixed columns:
@@ -861,10 +848,8 @@ void paintAlienRow(int row, int clean) {
         move((row * ALIEN_HEIGHT) + aliens.y - 1, 0);
         deleteln();
     }
+    attron(COLOR_PAIR(4));
     // draw the alien space ships
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(4));
-#endif
     // this is a slight kludge - occasionally bits of explosion were left
     // behind when the aliens were moving and exploding at the same time, so:
     // if we are not right against the left or right of the screen,
@@ -928,10 +913,8 @@ void initGame() {
 
 void paintIntro() {
     clear();
+    attron(COLOR_PAIR(4));
 
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(4));
-#endif
     mvprintw(2, (COLS / 2) - 30, "                _ _   _                     _               ");
     mvprintw(3, (COLS / 2) - 30, "  __ _ ___  ___(_|_) (_)_ ____   ____ _  __| | ___ _ __ ___ ");
     mvprintw(4, (COLS / 2) - 30, " / _` / __|/ __| | | | | '_ \\ \\ / / _` |/ _` |/ _ \\ '__/ __|");
@@ -939,14 +922,10 @@ void paintIntro() {
     mvprintw(6, (COLS / 2) - 30, " \\__,_|___/\\___|_|_| |_|_| |_|\\_/ \\__,_|\\__,_|\\___|_|  |___/");
 
 
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(2));
-#endif
+    attron(COLOR_PAIR(2));
     mvprintw( 9, (COLS / 2) - 9, sprites[MA][ctype][0].lines[0]);
     mvprintw(10, (COLS / 2) - 9, sprites[MA][ctype][0].lines[1]);
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(4));
-#endif
+    attron(COLOR_PAIR(4));
     mvprintw( 9, (COLS / 2), "= ?  points");
 
     mvprintw(12, (COLS / 2) - 8, sprites[ALIEN30][ctype][0].lines[0]);
@@ -961,9 +940,7 @@ void paintIntro() {
     mvprintw(19, (COLS / 2) - 8, sprites[ALIEN10][ctype][0].lines[1]);
     mvprintw(18, (COLS / 2), "= 10 points");
 
-#ifdef USE_COLORS
-    if (has_colors()) attron(COLOR_PAIR(1));
-#endif
+    attron(COLOR_PAIR(1));
     mvprintw(LINES - 1, (COLS - 41) / 2, "https://github.com/macdice/ascii-invaders");
 }
 

@@ -558,11 +558,6 @@ static void deleteln(void)
     cs_dirty_max[LINES - 1] = COLS - 1;
 }
 
-static int has_colors(void)
-{
-    return 1;
-}
-
 static void start_color(void) { }
 static void cbreak(void) { }
 static void noecho(void) { }
