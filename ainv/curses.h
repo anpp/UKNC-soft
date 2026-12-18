@@ -192,7 +192,7 @@ static void cs_format(char *out, int cap, const char *fmt, va_list ap)
 
 static void cs_addch(int ch);
 
-static void cs_vprintw(const char *fmt, va_list ap)
+static void cs_vprintw_fmt(const char *fmt, va_list ap)
 {
     char buf[256];
     cs_format(buf, (int)sizeof(buf), fmt, ap);
@@ -200,60 +200,49 @@ static void cs_vprintw(const char *fmt, va_list ap)
         cs_addch((unsigned char)*p);
 }
 
+static void cs_vprintw(const char *fmt, va_list ap)
+{
+    /* fast path for the very common printw("%s", str) */
+    if (fmt[0] == '%' && fmt[1] == 's' && fmt[2] == '\0') {
+        const char *s = va_arg(ap, const char *);
+        if (s) {
+            while (*s)
+                cs_addch((unsigned char)*s++);
+        }
+        return;
+    }
+
+    cs_vprintw_fmt(fmt, ap);
+}
+
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
-static void cs_flush_row(int y, int skip_clear)
+static void cs_draw_span(int y, int start, int end)
 {
-    int start = cs_dirty_min[y];
-    int end = cs_dirty_max[y];
-    int last = -1;
-    int x;
     char buf[COLS + 1];
+    int x;
 
-    if (start < 0)
-        return;
-
-    for (x = COLS - 1; x >= 0; x--) {
-        if (cs_ch[y][x] != ' ') {
-            last = x;
-            break;
-        }
-    }
-
-    if (skip_clear && last < 0) {
-        cs_dirty_min[y] = -1;
-        cs_dirty_max[y] = -1;
-        return;
-    }
-
-    if (last > end)
-        end = last;
     if (end >= COLS)
         end = COLS - 1;
 
-    if (!skip_clear) {
-        fillRect(start * 8, y * 11, (end + 1) * 8 - 1, y * 11 + 10,
-                 COLOR_BLACK);
-    }
+    while (start <= end && cs_ch[y][start] == ' ')
+        start++;
+    while (end >= start && cs_ch[y][end] == ' ')
+        end--;
+    if (start > end)
+        return;
 
     x = start;
     while (x <= end) {
-        int run_start, len;
-        unsigned char col;
+        unsigned char col = cs_col[y][x];
+        int run_start = x;
 
-        while (x <= end && cs_ch[y][x] == ' ')
+        while (x <= end && cs_col[y][x] == col)
             x++;
-        if (x > end)
-            break;
 
-        run_start = x;
-        col = cs_col[y][x];
-        while (x <= end && cs_ch[y][x] != ' ' && cs_col[y][x] == col)
-            x++;
-        len = x - run_start;
-
+        int len = x - run_start;
         for (int off = 0; off < len; ) {
             int part = len - off;
             /* putText() keeps a table for 80 pointers, last one is the
@@ -267,12 +256,34 @@ static void cs_flush_row(int y, int skip_clear)
             off += part;
         }
     }
+}
 
-    /* putText leaves the byte after the last character cleared.  If the
-       row is filled up to column 79 that byte belongs to the next line. */
-    if (end == COLS - 1 && cs_ch[y][COLS - 1] != ' ' && y + 1 < LINES)
-        cs_mark(y + 1, 0);
+static void cs_flush_row(int y, int skip_clear)
+{
+    int start = cs_dirty_min[y];
+    int end = cs_dirty_max[y];
 
+    if (start < 0)
+        return;
+
+    if (skip_clear) {
+        /* the screen was already cleared by clearScreen() */
+        int a = start, b = end;
+        while (a <= b && cs_ch[y][a] == ' ')
+            a++;
+        if (a > b) {
+            cs_dirty_min[y] = -1;
+            cs_dirty_max[y] = -1;
+            return;
+        }
+    } else {
+        /* clear only the really changed cells; putText() is transparent
+           and only writes 1-bits, so old glyphs must be erased first */
+        fillRect(start * 8, y * 11, (end + 1) * 8 - 1, y * 11 + 10,
+                 COLOR_BLACK);
+    }
+
+    cs_draw_span(y, start, end);
     cs_dirty_min[y] = -1;
     cs_dirty_max[y] = -1;
 }

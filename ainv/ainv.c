@@ -317,6 +317,7 @@ int main(void) {
 
     initGame();
     paintIntro();
+    refresh();
     game.state = STATE_INTRO;
 
     // keys and frame timer are handled by callbacks in this file
@@ -336,6 +337,7 @@ int main(void) {
                 game.timer = 0;
                 clear();
                 paintShelters();
+                refresh();
             } else if (game.state == STATE_PLAY
                     && game.timer > GUNNER_ENTRANCE) {
                 int slot;
@@ -372,7 +374,6 @@ void paintShelters() {
             addch(gun.shields[n++]);
         }
     }
-    refresh();
 }
 
 /**
@@ -394,6 +395,7 @@ void handleTimer(int signal) {
         if (game.timer++ == 10) {
             game.state = STATE_PLAY;
             paintScore();
+            refresh();
         }
         return;
     } else if (game.state == STATE_GAMEOVER) {
@@ -469,7 +471,6 @@ void handleTimer(int signal) {
             ma.x--;
             for (i = 0; i < MA_HEIGHT; i++)
                 mvprintw(2 + i, ma.x, "%s ", sprites[MA][ctype][0].lines[i]);
-            refresh();
             // if we have reach the edge then remove ma
             if (ma.x == 0) {
                 for (i = 0; i < MA_HEIGHT; i++)
@@ -485,7 +486,9 @@ void handleTimer(int signal) {
             // find the first alien from the bottom
             for (y = aliens.emptyBottom - 1; y >= 0; y--) {
                 if (aliens.table[(aliens.cols * y) + x] > ALIEN_EMPTY) {
-                    if (random_range(0, 49) == 0) {
+                    /* ~1/50 without expensive 32-bit modulo:
+                       1311 / 65536 = 0.020004 */
+                    if (((unsigned int)random_u32() & 0xFFFF) < 1311) {
                         addBomb(aliens.x + (x * ALIEN_WIDTH) + (ALIEN_WIDTH / 2), 
                             aliens.y + (y * ALIEN_HEIGHT) + ALIEN_HEIGHT - 1);
                     }
@@ -505,24 +508,21 @@ void handleTimer(int signal) {
             gun.move++;
             gun.x--;
             paintGunner();
-            refresh();
         }
         if (gun.move > 0 && gun.x < COLS - (GUNNER_WIDTH / 2)) {
             gun.move--;
             gun.x++;
             paintGunner();
-            refresh();
         }
     }
 
     // handle alien movements
     if (--aliens.paintWait <= 0) {
         // time to repaint one row of aliens (speeds up as you shoot aliens)
-        aliens.paintWait = (int) ((float) PAINT_WAIT * ((float) aliens.count
-            / (float) (aliens.cols * aliens.rows)));
+        aliens.paintWait = (PAINT_WAIT * aliens.count)
+            / (aliens.cols * aliens.rows);
         aliens.paintRow--;
         paintAlienRow(aliens.paintRow, 0);
-        refresh();
         if (aliens.paintRow <= aliens.emptyTop) {
             // time to move the block of aliens
             aliens.paintRow = aliens.emptyBottom;               // reset counter
@@ -619,7 +619,6 @@ void handleTimer(int signal) {
         }
             
         b = next;
-        refresh();
     }
 
     // handle missile movements
@@ -679,7 +678,6 @@ void handleTimer(int signal) {
                         clear();
                         paintShelters();
                     }
-                    refresh();
                     trimAliens();
                 }
             }
@@ -702,9 +700,9 @@ void handleTimer(int signal) {
             ma.pointsTimer = 1;
             paintScore();
         }
-            
-        refresh();
     }
+
+    refresh();
 }
 
 /**
@@ -956,7 +954,6 @@ void paintIntro() {
     if (has_colors()) attron(COLOR_PAIR(1));
 #endif
     mvprintw(LINES - 1, (COLS - 41) / 2, "https://github.com/macdice/ascii-invaders");
-    refresh();
 }
 
 void resetAliens() {
