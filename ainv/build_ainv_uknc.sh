@@ -9,6 +9,7 @@
     -Wl,-Map=ainv.map \
     ./../libkeyb/libkeyb.o \
     ./../light_libgraph/light_libgraph.o \
+    ./../libppu/libppu.o \
     ./ainv.o \
     -o ainv.sav
 

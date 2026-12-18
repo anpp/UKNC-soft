@@ -19,6 +19,7 @@
 
 #include "../light_libgraph/light_libgraph.h"
 #include "../libkeyb/libkeyb.h"
+#include "../libppu/libppu.h"
 
 #define COLS 80
 #define LINES 24
@@ -52,8 +53,17 @@ static signed char cs_dirty_max[LINES];
 static int cs_y, cs_x;
 static int cs_cur_color;
 static unsigned char cs_pair_fg[8];
+static unsigned int cs_used_colors;
 static int cs_full_clear;
 static int cs_active;
+static unsigned int cs_sprite_base[8];
+static unsigned char cs_sprite_tried;
+
+#define SPRITE_W 8
+#define SPRITE_H 11
+#define SPRITE_BYTES (11 * 4)
+#define FIRST_CHAR 32
+#define NUM_CHARS  95
 
 static void cs_mark(int y, int x)
 {
@@ -71,6 +81,7 @@ static void cs_put(int y, int x, unsigned char ch, unsigned char col)
         return;
     cs_ch[y][x] = ch;
     cs_col[y][x] = col;
+    cs_used_colors |= (unsigned int)1 << (col & 7);
     cs_mark(y, x);
 }
 
@@ -88,6 +99,7 @@ static void cs_clear_buffer(void)
     cs_y = 0;
     cs_x = 0;
     cs_cur_color = COLOR_WHITE;
+    cs_used_colors = (unsigned int)1 << (COLOR_WHITE & 7);
 }
 
 /* ------------------------------------------------------------------ */
@@ -260,6 +272,100 @@ static void cs_draw_span(int y, int start, int end, int trim)
     }
 }
 
+static void cs_mark_all_rows(void)
+{
+    for (int y = 0; y < LINES; y++) {
+        cs_dirty_min[y] = 0;
+        cs_dirty_max[y] = COLS - 1;
+    }
+    cs_full_clear = 1;
+}
+
+static int cs_build_color_sprites(unsigned char color)
+{
+    char buf[COLS + 1];
+    int i;
+    unsigned int base;
+
+    color &= 7;
+    if (cs_sprite_tried & ((unsigned char)1 << color))
+        return cs_sprite_base[color] != 0;
+    cs_sprite_tried |= (unsigned char)1 << color;
+
+    /* First line: 79 chars (32..110), second line: 16 chars (111..126). */
+    for (i = 0; i < 79; i++)
+        buf[i] = (char)(FIRST_CHAR + i);
+    buf[79] = '\0';
+    putText(buf, 0, 0, color);
+
+    for (i = 0; i < NUM_CHARS - 79; i++)
+        buf[i] = (char)(FIRST_CHAR + 79 + i);
+    buf[NUM_CHARS - 79] = '\0';
+    putText(buf, 0, SPRITE_H, color);
+
+    pauseGraph(1);
+    base = getmemPPU(NUM_CHARS * SPRITE_BYTES);
+    cs_sprite_base[color] = base;
+    if (base) {
+        for (i = 0; i < NUM_CHARS; i++) {
+            unsigned int from;
+            if (i < 79)
+                from = 0100000 + i;
+            else
+                from = 0100000 + SPRITE_H * 80 + (i - 79);
+            copySprite(from, base + (unsigned int)i * SPRITE_BYTES);
+        }
+    }
+    pauseGraph(0);
+    clearScreen();
+
+    /* The temporary sprite-rendering text was drawn over the screen. */
+    cs_mark_all_rows();
+    return base != 0;
+}
+
+static void cs_draw_sprite_span(int y, int start, int end, int trim)
+{
+    if (end >= COLS)
+        end = COLS - 1;
+
+    if (trim) {
+        while (start <= end && cs_ch[y][start] == ' ')
+            start++;
+        while (end >= start && cs_ch[y][end] == ' ')
+            end--;
+        if (start > end)
+            return;
+    }
+
+    for (int x = start; x <= end; x++) {
+        unsigned char c = cs_ch[y][x];
+        unsigned char col = cs_col[y][x] & 7;
+        unsigned int base = cs_sprite_base[col];
+
+        if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS)
+            c = ' ';
+        if (base) {
+            drawSprite(x * 8, y * 11,
+                       base + (unsigned int)(c - FIRST_CHAR) * SPRITE_BYTES);
+        } else {
+            char one[2];
+            one[0] = (char)c;
+            one[1] = '\0';
+            putText(one, x * 8, y * 11, col);
+        }
+    }
+}
+
+static int cs_any_sprite(void)
+{
+    for (int i = 0; i < 8; i++) {
+        if (cs_sprite_base[i])
+            return 1;
+    }
+    return 0;
+}
+
 static void cs_flush_row(int y, int skip_clear)
 {
     int start = cs_dirty_min[y];
@@ -268,18 +374,25 @@ static void cs_flush_row(int y, int skip_clear)
     if (start < 0)
         return;
 
-    /* putText() in light_libgraph is opaque: it draws both black
-       background and the glyph, so the whole dirty span (including
-       spaces) can be redrawn without fillRect(). */
-    cs_draw_span(y, start, end, skip_clear);
+    /* draw the whole dirty span; it includes spaces on edges */
+    if (cs_any_sprite())
+        cs_draw_sprite_span(y, start, end, skip_clear);
+    else
+        cs_draw_span(y, start, end, skip_clear);
     cs_dirty_min[y] = -1;
     cs_dirty_max[y] = -1;
 }
 
 static void refresh(void)
 {
-    int full = cs_full_clear;
+    /* Build missing color sprite sets before touching the screen. */
+    for (int c = 0; c < 8; c++) {
+        if ((cs_used_colors & ((unsigned int)1 << c)) &&
+            !(cs_sprite_tried & ((unsigned char)1 << c)))
+            cs_build_color_sprites((unsigned char)c);
+    }
 
+    int full = cs_full_clear;
     if (full) {
         clearScreen();
         cs_full_clear = 0;
@@ -444,6 +557,13 @@ static void endwin(void)
         return;
     finishGraph();
     finishKeyb();
+    for (int i = 0; i < 8; i++) {
+        if (cs_sprite_base[i]) {
+            freememPPU(cs_sprite_base[i]);
+            cs_sprite_base[i] = 0;
+        }
+    }
+    cs_sprite_tried = 0;
     resetScreen();
     cs_active = 0;
 }
