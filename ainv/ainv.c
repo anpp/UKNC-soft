@@ -176,14 +176,18 @@ struct {
     struct Bomb *headBomb;  // linked list of bombs
 } aliens;
 
+#define MAX_MISSILES 3
+
+typedef struct {
+    int x;                  // x position
+    int y;                  // y position
+} Missile;
+
 struct {
     int x;                  // x position
     int move;               // buffered moves
     int explodeTimer;       // timer used when gunner explodes
-    struct {
-        int x;              // x position
-        int y;              // y position
-    } missile;
+    Missile missile[MAX_MISSILES];
     char *shields;          // pointer to shield table
 } gun;
 
@@ -333,10 +337,15 @@ int main(void) {
                 clear();
                 paintShelters();
             } else if (game.state == STATE_PLAY
-                    && game.timer > GUNNER_ENTRANCE 
-                    && gun.missile.y == 0) {
-                gun.missile.x = gun.x;
-                gun.missile.y = LINES - GUNNER_HEIGHT - 1;
+                    && game.timer > GUNNER_ENTRANCE) {
+                int slot;
+                for (slot = 0; slot < MAX_MISSILES; slot++) {
+                    if (gun.missile[slot].y == 0) {
+                        gun.missile[slot].x = gun.x;
+                        gun.missile[slot].y = LINES - GUNNER_HEIGHT - 1;
+                        break;
+                    }
+                }
             }
         }
 
@@ -509,8 +518,8 @@ void handleTimer(int signal) {
     // handle alien movements
     if (--aliens.paintWait <= 0) {
         // time to repaint one row of aliens (speeds up as you shoot aliens)
-        aliens.paintWait = (PAINT_WAIT * aliens.count)
-            / (aliens.cols * aliens.rows);
+        aliens.paintWait = (int) ((float) PAINT_WAIT * ((float) aliens.count
+            / (float) (aliens.cols * aliens.rows)));
         aliens.paintRow--;
         paintAlienRow(aliens.paintRow, 0);
         refresh();
@@ -560,14 +569,22 @@ void handleTimer(int signal) {
         move(b->y, b->x);
         addch(' ');
         if (++(b->y) < LINES) {
-            if (gun.missile.y != 0 
-                    && abs(b->x - gun.missile.x) < 2 
-                    && abs(b->y - gun.missile.y) < 2) {
+            int hitMissile = -1;
+            int mi;
+            for (mi = 0; mi < MAX_MISSILES; mi++) {
+                if (gun.missile[mi].y != 0
+                        && abs(b->x - gun.missile[mi].x) < 2
+                        && abs(b->y - gun.missile[mi].y) < 2) {
+                    hitMissile = mi;
+                    break;
+                }
+            }
+            if (hitMissile >= 0) {
                 // collision with missile
                 removeBomb(b);
-                move(gun.missile.y, gun.missile.x);
+                move(gun.missile[hitMissile].y, gun.missile[hitMissile].x);
                 addch(' ');
-                gun.missile.y = 0;
+                gun.missile[hitMissile].y = 0;
             } else if (game.state == STATE_PLAY
                     && game.timer > GUNNER_ENTRANCE
                     && b->y >= LINES - GUNNER_HEIGHT
@@ -606,40 +623,45 @@ void handleTimer(int signal) {
     }
 
     // handle missile movements
-    if (gun.missile.y != 0) {
-        move(gun.missile.y, gun.missile.x);
+    for (int mi = 0; mi < MAX_MISSILES; mi++) {
+        Missile *m = &gun.missile[mi];
+
+        if (m->y == 0)
+            continue;
+
+        move(m->y, m->x);
         addch(' ');
-        if ((gun.missile.y -= 2) > 0) {
-            move(gun.missile.y, gun.missile.x);
+        if ((m->y -= 2) > 0) {
+            move(m->y, m->x);
             addch('!');
         } else {
-            gun.missile.y = 0;
+            m->y = 0;
         }
 
         // test for collision with shield
-        if (gun.missile.y < LINES - 1 - GUNNER_HEIGHT 
-                && gun.missile.y >= LINES - 1 - GUNNER_HEIGHT 
+        if (m->y < LINES - 1 - GUNNER_HEIGHT 
+                && m->y >= LINES - 1 - GUNNER_HEIGHT 
                 - SHELTER_HEIGHT) {
-            if (gun.shields[((gun.missile.y - (LINES - 1 - GUNNER_HEIGHT 
+            if (gun.shields[((m->y - (LINES - 1 - GUNNER_HEIGHT 
                     - SHELTER_HEIGHT))
-                    * game.screenCols) + gun.missile.x] != ' ') {
-                gun.shields[((gun.missile.y - (LINES - 1 - GUNNER_HEIGHT 
+                    * game.screenCols) + m->x] != ' ') {
+                gun.shields[((m->y - (LINES - 1 - GUNNER_HEIGHT 
                     - SHELTER_HEIGHT))
-                    * game.screenCols) + gun.missile.x] = ' ';
+                    * game.screenCols) + m->x] = ' ';
 
-                mvaddch(gun.missile.y, gun.missile.x, ' ');
-                gun.missile.y = 0;
+                mvaddch(m->y, m->x, ' ');
+                m->y = 0;
             }
         }
 
         // test for collision with aliens
-        else if (gun.missile.x >= aliens.x && gun.missile.x < aliens.x 
+        else if (m->x >= aliens.x && m->x < aliens.x 
                 + (ALIEN_WIDTH * aliens.cols)
-            && gun.missile.y < aliens.y + ALIEN_HEIGHT * aliens.rows && 
-                gun.missile.y >= aliens.y) {
+            && m->y < aliens.y + ALIEN_HEIGHT * aliens.rows && 
+                m->y >= aliens.y) {
             int alien;
-            int x = gun.missile.x - aliens.x;
-            int y = gun.missile.y - aliens.y;
+            int x = m->x - aliens.x;
+            int y = m->y - aliens.y;
             if (x % ALIEN_WIDTH != 0 && x % ALIEN_WIDTH != ALIEN_WIDTH -1) {
                 // it didn't sneak between two aliens
                 x /= ALIEN_WIDTH;
@@ -649,7 +671,7 @@ void handleTimer(int signal) {
                     game.score += alien * 10;
                     paintExplodingAlien(y, x);
                     paintScore();
-                    gun.missile.y = 0;   // no more missile
+                    m->y = 0;   // no more missile
                     aliens.table[(y * aliens.cols) + x] = ALIEN_EXPLODE1;
                     if (--aliens.count == 0) {
                         resetAliens();
@@ -665,9 +687,9 @@ void handleTimer(int signal) {
 
         // test for collection with ma
         else if (ma.x != 0
-                && gun.missile.y <= 2 + MA_HEIGHT 
-                && gun.missile.x >= ma.x 
-                && gun.missile.x <= ma.x + ALIEN_WIDTH) {
+                && m->y <= 2 + MA_HEIGHT 
+                && m->x >= ma.x 
+                && m->x <= ma.x + ALIEN_WIDTH) {
             // chose a 'random' number of points, either 50, 100 or 150
             int points = random_range(1, 3) * 50;
             int i;
@@ -969,7 +991,10 @@ void resetAliens() {
     ma.x = 0;
 
     gun.x = COLS / 2;
-    gun.missile.x = gun.missile.y = 0;
+    for (x = 0; x < MAX_MISSILES; x++) {
+        gun.missile[x].x = 0;
+        gun.missile[x].y = 0;
+    }
 }
 
 /**
