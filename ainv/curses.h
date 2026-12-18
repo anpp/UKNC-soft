@@ -17,7 +17,7 @@
 #include <stdbool.h>
 #include <stdarg.h>
 
-#include "../libgraph/libgraph.h"
+#include "../light_libgraph/light_libgraph.h"
 #include "../libkeyb/libkeyb.h"
 
 #define COLS 80
@@ -219,7 +219,7 @@ static void cs_vprintw(const char *fmt, va_list ap)
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
-static void cs_draw_span(int y, int start, int end)
+static void cs_draw_span(int y, int start, int end, int trim)
 {
     char buf[COLS + 1];
     int x;
@@ -227,12 +227,14 @@ static void cs_draw_span(int y, int start, int end)
     if (end >= COLS)
         end = COLS - 1;
 
-    while (start <= end && cs_ch[y][start] == ' ')
-        start++;
-    while (end >= start && cs_ch[y][end] == ' ')
-        end--;
-    if (start > end)
-        return;
+    if (trim) {
+        while (start <= end && cs_ch[y][start] == ' ')
+            start++;
+        while (end >= start && cs_ch[y][end] == ' ')
+            end--;
+        if (start > end)
+            return;
+    }
 
     x = start;
     while (x <= end) {
@@ -266,24 +268,10 @@ static void cs_flush_row(int y, int skip_clear)
     if (start < 0)
         return;
 
-    if (skip_clear) {
-        /* the screen was already cleared by clearScreen() */
-        int a = start, b = end;
-        while (a <= b && cs_ch[y][a] == ' ')
-            a++;
-        if (a > b) {
-            cs_dirty_min[y] = -1;
-            cs_dirty_max[y] = -1;
-            return;
-        }
-    } else {
-        /* clear only the really changed cells; putText() is transparent
-           and only writes 1-bits, so old glyphs must be erased first */
-        fillRect(start * 8, y * 11, (end + 1) * 8 - 1, y * 11 + 10,
-                 COLOR_BLACK);
-    }
-
-    cs_draw_span(y, start, end);
+    /* putText() in light_libgraph is opaque: it draws both black
+       background and the glyph, so the whole dirty span (including
+       spaces) can be redrawn without fillRect(). */
+    cs_draw_span(y, start, end, skip_clear);
     cs_dirty_min[y] = -1;
     cs_dirty_max[y] = -1;
 }

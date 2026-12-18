@@ -176,7 +176,7 @@ struct {
     struct Bomb *headBomb;  // linked list of bombs
 } aliens;
 
-#define MAX_MISSILES 3
+#define MAX_MISSILES 2
 
 typedef struct {
     int x;                  // x position

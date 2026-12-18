@@ -8,7 +8,7 @@
 ~/data/develop/UKNC/GCC-UKNC-RT11/gcc/bin/pdp11-uknc-rt11-gcc \
     -Wl,-Map=ainv.map \
     ./../libkeyb/libkeyb.o \
-    ./../libgraph/libgraph.o \
+    ./../light_libgraph/light_libgraph.o \
     ./ainv.o \
     -o ainv.sav
 
