@@ -33,13 +33,13 @@ typedef struct Sprite {
   const char *lines[4];
 } Sprite;
 
-#define USE_KEYS 1
+#define USE_KEYS
 
 //#define BULLET_PROOF 1  // debug
 
 #define BOMB_ANIM_SIZE 4 // "frames" in bomb anim
 
-#define FPS 15          // frames per second
+#define FPS 25          // frames per second
 #define PAINT_WAIT 2    // how many frames between row repaints
 
 #define ASCII 0
@@ -77,3 +77,4 @@ typedef struct Sprite {
 #define STATE_EXPLODE 3
 #define STATE_WAIT 4
 #define STATE_GAMEOVER 5
+#define USE_COLORS
