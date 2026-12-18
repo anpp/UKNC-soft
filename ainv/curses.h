@@ -476,6 +476,39 @@ static void attron(int attr)
     cs_used_colors |= (unsigned int)1 << (cs_cur_color & 7);
 }
 
+/* Draw one sprite character cell directly, without marking the row dirty.
+   Used for high-frequency objects (aliens) that are drawn only when their
+   cells actually change. */
+static void curses_put_cell(int y, int x, unsigned char c)
+{
+    unsigned char attr = (unsigned char)(cs_cur_color & 7);
+    unsigned char idx;
+    unsigned int base;
+
+    if (y < 0 || y >= LINES || x < 0 || x >= COLS)
+        return;
+    if (c < FIRST_CHAR || c > LAST_CHAR)
+        c = ' ';
+    if (cs_ch[y][x] == c && cs_attr[y][x] == attr)
+        return;
+
+    cs_ch[y][x] = c;
+    cs_attr[y][x] = attr;
+    cs_used_colors |= (unsigned int)1 << attr;
+
+    idx = cs_char_to_sprite[c];
+    base = cs_sprite_base[attr];
+    if (base && idx) {
+        drawSprite(x * 8, y * 11,
+                   base + (unsigned int)(idx - 1) * SPRITE_BYTES);
+    } else {
+        char one[2];
+        one[0] = (char)c;
+        one[1] = '\0';
+        putText(one, x * 8, y * 11, attr);
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* Init / shutdown                                                     */
 /* ------------------------------------------------------------------ */

@@ -833,52 +833,42 @@ void paintScore() {
  * @param clean whether to paint the line above this row of aliens white
  */
 void paintAlienRow(int row) {
-    int x, i;
+    int x, i, j, col;
+    int top = row * ALIEN_HEIGHT + aliens.y;
 
     attron(COLOR_PAIR(4));
-    // draw the alien space ships
-    // this is a slight kludge - occasionally bits of explosion were left
-    // behind when the aliens were moving and exploding at the same time, so:
-    // if we are not right against the left or right of the screen,
-    // we delete the column immediately before and after each line
-    if (aliens.x > 0) {
-        for (i = 0; i < ALIEN_HEIGHT; i++) {
-            move((row * ALIEN_HEIGHT) + aliens.y + i,
-                    (aliens.emptyLeft * ALIEN_WIDTH) + aliens.x - 1);
-            addch(' ');
-        }
-    }
-    if (aliens.x + (ALIEN_WIDTH * aliens.emptyRight) < game.screenCols) {
-        for (i = 0; i < ALIEN_HEIGHT; i++) {
-            move((row * ALIEN_HEIGHT) + aliens.y + i,
-                    (aliens.emptyRight * ALIEN_WIDTH) + aliens.x);
-            addch(' ');
-        }
-    }
 
-    // draw the aliens
-    for (x = aliens.emptyLeft; x < aliens.emptyRight; x++) {
-        int alien = aliens.table[(row * aliens.cols) + x];
-        for (i = 0; i < ALIEN_HEIGHT; i++) {
-            move((row * ALIEN_HEIGHT) + aliens.y + i, 
-                    (x * ALIEN_WIDTH) + aliens.x);
-            switch (alien) {
-                case ALIEN10:
-                case ALIEN20:
-                case ALIEN30:
-                    printw("%s", sprites[alien][ctype][aliens.anim].lines[i]);
-                    break;
-                case ALIEN_EXPLODE1:
-                    //printw("%s", alienExplode[i]);
-                    // do nothing, to leave the explosion on the screen
-                    break;
-                case ALIEN_EXPLODE2:
-                case ALIEN_EMPTY:
-                    // wipe out
-                    printw("%s", alienBlank);
+    /* Build the desired content of each of the 3 text rows and update
+       only cells whose character actually changed. */
+    for (i = 0; i < ALIEN_HEIGHT; i++) {
+        for (col = 0; col < COLS; col++)
+            cs_linebuf[col] = ' ';
+        cs_linebuf[COLS] = '\0';
+
+        for (x = aliens.emptyLeft; x < aliens.emptyRight; x++) {
+            int alien = aliens.table[(row * aliens.cols) + x];
+            int base_x = (x * ALIEN_WIDTH) + aliens.x;
+
+            if (alien > ALIEN_EMPTY) {
+                const char *line = sprites[alien][ctype][aliens.anim].lines[i];
+                for (j = 0; j < ALIEN_WIDTH && line[j]; j++)
+                    if (base_x + j >= 0 && base_x + j < COLS)
+                        cs_linebuf[base_x + j] = line[j];
+            } else if (alien == ALIEN_EXPLODE1) {
+                /* Keep the explosion already on the screen. */
+                for (j = 0; j < ALIEN_WIDTH; j++)
+                    if (base_x + j >= 0 && base_x + j < COLS)
+                        cs_linebuf[base_x + j] = (char)cs_ch[top + i][base_x + j];
             }
         }
-        // if the alien is exploding then advance its explosion state
+
+        for (col = 0; col < COLS; col++)
+            curses_put_cell(top + i, col, (unsigned char)cs_linebuf[col]);
+    }
+
+    /* Advance explosion states after the row has been rendered. */
+    for (x = aliens.emptyLeft; x < aliens.emptyRight; x++) {
+        int alien = aliens.table[(row * aliens.cols) + x];
         if (alien == ALIEN_EXPLODE1) {
             aliens.table[(row * aliens.cols) + x] = ALIEN_EXPLODE2;
         } else if (alien == ALIEN_EXPLODE2) {
