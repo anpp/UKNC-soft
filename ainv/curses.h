@@ -48,6 +48,8 @@
 
 static unsigned char cs_ch[LINES][COLS];
 static unsigned char cs_col[LINES][COLS];
+static unsigned char cs_text[LINES][COLS];
+static unsigned char cs_mode_text;
 static signed char cs_dirty_min[LINES];
 static signed char cs_dirty_max[LINES];
 static int cs_y, cs_x;
@@ -56,6 +58,7 @@ static unsigned char cs_pair_fg[8];
 static unsigned int cs_used_colors;
 static int cs_full_clear;
 static int cs_active;
+static int score_line_initialized;
 static unsigned int cs_sprite_base[8];
 static unsigned char cs_sprite_tried;
 
@@ -81,6 +84,7 @@ static void cs_put(int y, int x, unsigned char ch, unsigned char col)
         return;
     cs_ch[y][x] = ch;
     cs_col[y][x] = col;
+    cs_text[y][x] = cs_mode_text;
     cs_used_colors |= (unsigned int)1 << (col & 7);
     cs_mark(y, x);
 }
@@ -92,6 +96,7 @@ static void cs_clear_buffer(void)
         for (x = 0; x < COLS; x++) {
             cs_ch[y][x] = ' ';
             cs_col[y][x] = COLOR_WHITE;
+            cs_text[y][x] = 0;
         }
         cs_dirty_min[y] = -1;
         cs_dirty_max[y] = -1;
@@ -324,8 +329,26 @@ static int cs_build_color_sprites(unsigned char color)
     return base != 0;
 }
 
+static void printw_text(const char *fmt, ...)
+{
+    va_list ap;
+    char buf[256];
+    int i;
+
+    va_start(ap, fmt);
+    cs_format(buf, (int)sizeof(buf), fmt, ap);
+    va_end(ap);
+
+    cs_mode_text = 1;
+    for (i = 0; buf[i]; i++)
+        cs_addch((unsigned char)buf[i]);
+    cs_mode_text = 0;
+}
+
 static void cs_draw_sprite_span(int y, int start, int end, int trim)
 {
+    char buf[COLS + 1];
+
     if (end >= COLS)
         end = COLS - 1;
 
@@ -338,21 +361,48 @@ static void cs_draw_sprite_span(int y, int start, int end, int trim)
             return;
     }
 
-    for (int x = start; x <= end; x++) {
+    for (int x = start; x <= end; ) {
         unsigned char c = cs_ch[y][x];
         unsigned char col = cs_col[y][x] & 7;
-        unsigned int base = cs_sprite_base[col];
 
-        if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS)
-            c = ' ';
-        if (base) {
-            drawSprite(x * 8, y * 11,
-                       base + (unsigned int)(c - FIRST_CHAR) * SPRITE_BYTES);
+        if (cs_text[y][x]) {
+            /* Pure text cells: draw the whole run with one putText(). */
+            int run_start = x;
+            int len;
+
+            while (x <= end && cs_text[y][x] &&
+                   (cs_col[y][x] & 7) == col)
+                x++;
+            len = x - run_start;
+            for (int off = 0; off < len; ) {
+                int part = len - off;
+                if (part > 79)
+                    part = 79;
+                for (int i = 0; i < part; i++) {
+                    unsigned char ch = cs_ch[y][run_start + off + i];
+                    if (ch < FIRST_CHAR || ch >= FIRST_CHAR + NUM_CHARS)
+                        ch = ' ';
+                    buf[i] = (char)ch;
+                }
+                buf[part] = '\0';
+                putText(buf, (run_start + off) * 8, y * 11, col);
+                off += part;
+            }
         } else {
-            char one[2];
-            one[0] = (char)c;
-            one[1] = '\0';
-            putText(one, x * 8, y * 11, col);
+            unsigned int base = cs_sprite_base[col];
+
+            if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS)
+                c = ' ';
+            if (base) {
+                drawSprite(x * 8, y * 11,
+                           base + (unsigned int)(c - FIRST_CHAR) * SPRITE_BYTES);
+            } else {
+                char one[2];
+                one[0] = (char)c;
+                one[1] = '\0';
+                putText(one, x * 8, y * 11, col);
+            }
+            x++;
         }
     }
 }
@@ -415,6 +465,7 @@ static void clear(void)
         cs_dirty_max[y] = COLS - 1;
     }
     cs_full_clear = 1;
+    score_line_initialized = 0;
 }
 
 static void move(int y, int x)
@@ -493,6 +544,7 @@ static void deleteln(void)
         for (x = 0; x < COLS; x++) {
             cs_ch[y][x] = cs_ch[y + 1][x];
             cs_col[y][x] = cs_col[y + 1][x];
+            cs_text[y][x] = cs_text[y + 1][x];
         }
         cs_dirty_min[y] = 0;
         cs_dirty_max[y] = COLS - 1;
@@ -500,6 +552,7 @@ static void deleteln(void)
     for (x = 0; x < COLS; x++) {
         cs_ch[LINES - 1][x] = ' ';
         cs_col[LINES - 1][x] = COLOR_WHITE;
+        cs_text[LINES - 1][x] = 0;
     }
     cs_dirty_min[LINES - 1] = 0;
     cs_dirty_max[LINES - 1] = COLS - 1;

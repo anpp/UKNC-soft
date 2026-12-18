@@ -832,9 +832,20 @@ void paintScore() {
     if (has_colors()) attron(COLOR_PAIR(4));
 #endif
     if (aliens.y > 0) {
-        move(0, 0);
-        printw("Ascii-Invaders  Score: %d   Lives remaining: %d", game.score, 
-                game.lives);
+        /* The static part of the line is drawn once; clear() resets
+           score_line_initialized. Number fields are at fixed columns:
+           score at 23, lives at 45. */
+        if (!score_line_initialized) {
+            move(0, 0);
+            printw_text("Ascii-Invaders  Score:      Lives remaining:  ");
+            score_line_initialized = 1;
+        }
+
+        move(0, 23);
+        printw("%3d", game.score);
+
+        move(0, 45);
+        printw("%d", game.lives);
     }
 }
 

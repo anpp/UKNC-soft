@@ -1,5 +1,6 @@
 .text
 .globl _initGraph, _finishGraph, _clearScreen, _putText, _getFrameCount, _setOnFrame
+.globl _drawSprite, _copySprite, _pauseGraph
 
 rsk2 = 0176674
 rdk2 = rsk2+2
@@ -20,13 +21,20 @@ PxClr:        .word 0
 PxShift:      .word 0
 offsetV:      .word 0
 
+addr_from:    .word 0
+addr_to:      .word 0
+addr_spr:     .word 0
+
 CharAddresses: .fill 80, 2, 0
 
 running_proc: .word 0
+paused:       .word 0
+copyDone:     .word 0
 /* running_proc bits used by light_libgraph:
    04       - ClearScreenPPU
    02000    - PutTextPPU
-   0100000  - stop MainPPU (finishGraph)
+   020000   - DrawSpritePPU
+   0100000  - stop MainPPU (finishGraph / pauseGraph)
 */
 
 SavePS:       .word 0
@@ -83,6 +91,7 @@ _initGraph:
     PatchAddressesLabels $offsetV,       OffsetVLabel
     PatchAddressesLabels $running_proc,  RunProcLabel
     PatchAddressesLabels $CharAddresses, CharAddressesLabel
+    PatchAddressesLabels $addr_spr,      addr_sprLabel
 
     mput mp
     bne 1f
@@ -151,6 +160,70 @@ _clearScreen:
 1:
     bit $04, running_proc
     bne 1b
+    rts pc
+
+_drawSprite:
+    mov r2, -(sp)
+    mov 4(sp), r0          // x
+    mov 6(sp), r1          // y
+
+    asl r1
+    mov LineTable(r1), r1
+    asr r0
+    asr r0
+    asr r0
+    add r1, r0
+    add offsetV, r0
+    mov r0, PxlAddr
+
+    mov 8(sp), addr_spr
+
+    bis $020000, running_proc
+1:
+    bit $020000, running_proc
+    bne 1b
+
+    mov (sp)+, r2
+    rts pc
+
+_copySprite:
+    mov 2(sp), addr_from
+    mov 4(sp), addr_to
+    clr copyDone
+
+    mov addrPP, -(sp)
+    mov @sp, r1
+    add $(copySpritePPU - pp.beg), r1
+    movb $030, command
+    mov r1, addrPP
+    mput mp
+    mov (sp)+, addrPP
+1:
+    tst copyDone
+    beq 1b
+    rts pc
+
+_pauseGraph:
+    mov 2(sp), r0
+    cmp paused, r0
+    beq 3f
+    tst r0
+    beq 2f
+    bis $0100000, running_proc
+4:
+    bit $0100000, running_proc
+    bne 4b
+    br 3f
+2:
+    mov addrPP, -(sp)
+    mov @sp, r1
+    add $(MainPPU - pp.beg), r1
+    movb $030, command
+    mov r1, addrPP
+    mput mp
+    mov (sp)+, addrPP
+3:
+    mov r0, paused
     rts pc
 
 .macro mul11
@@ -240,6 +313,8 @@ pp.beg:
     mov $0, PixelColor
     PixelShiftLabel = . + 2
     mov $0, PixelShift
+    addr_sprLabel = . + 2
+    mov $0, addr_sprPPU
 
     mov @$02476, r0
     mov @r0, offsetVPPU
@@ -260,6 +335,33 @@ pp.beg:
     mov @$02472, rp2
 
     jsr pc, MainPPU
+    rts pc
+
+copySpritePPU:
+    mov $0177010, r4
+    mov $0177014, r5
+
+    mov $addr_to, r0
+    clc
+    ror r0
+    mov r0, @r4
+    mov @r5, r1          // destination in PPU memory
+    dec @r4
+    mov @r5, @r4         // RA = addr_from (video address)
+
+    mov $0177012, r3
+    mov $11, r2
+1:
+    mov @r5, (r1)+
+    mov @r3, (r1)+
+    add $80, @r4
+    sob r2, 1b
+
+    mov $copyDone, r0
+    clc
+    ror r0
+    mov r0, @$0177010
+    mov $1, @$0177014
     rts pc
 
 MainPPU:
@@ -284,6 +386,13 @@ end_puttext:
     mov RunProcPPU, @r4
     bic $02000, @r5
 2:
+    bit $020000, (sp)
+    beq 3f
+    jmp DrawSpritePPU
+end_drawsprite:
+    mov RunProcPPU, @r4
+    bic $020000, @r5
+3:
     tst (sp)+
     jmp MainPPU
 
@@ -317,6 +426,23 @@ FinishGraphPPU:
     mov r0, @$0177010
     mov $1, @$0177014
     rts pc
+
+// 8x11 sprite draw (one T-word per row, 4 bytes per row in sprite data)
+DrawSpritePPU:
+    mov PixelAddr, @r4
+    mov @r5, r0
+    mov addr_sprPPU, @r4
+    mov @r5, r1
+
+    mov $0177012, r3
+    mov $11, r2
+    mov r0, @r4
+1:
+    mov (r1)+, @r5
+    mov (r1)+, @r3
+    add $80, @r4
+    sob r2, 1b
+    jmp end_drawsprite
 
 // Opaque PutTextPPU: each character cell is first filled with black,
 // then the glyph is drawn in the requested color.
@@ -456,5 +582,6 @@ RunProcPPU:   .word 0
 PixelAddr:    .word 0
 PixelColor:   .word 0
 PixelShift:   .word 0
+addr_sprPPU:  .word 0
 
 pp.end:

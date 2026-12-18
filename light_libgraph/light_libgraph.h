@@ -16,6 +16,9 @@ extern bool initGraph();
 extern void finishGraph();
 extern void clearScreen();
 extern void putText(const char *str, int x, int y, unsigned int color);
+extern void drawSprite(int x, int y, unsigned int addr);
+extern void copySprite(unsigned int addr_from, unsigned int addr_to);
+extern void pauseGraph(unsigned int pause);
 extern unsigned int getFrameCount();
 extern void setOnFrame(void *addr_func);
 
