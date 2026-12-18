@@ -408,7 +408,7 @@ void handleTimer(int signal) {
                 // game over
                 game.state = STATE_GAMEOVER;
                 game.timer = 0;
-                mvprintw(LINES / 2, (COLS / 2) - 5, "GAME OVER");
+                mvprintw_text(LINES / 2, (COLS / 2) - 5, "GAME OVER");
                 refresh();
                 return;
             } else {
@@ -452,7 +452,7 @@ void handleTimer(int signal) {
         if (ma.pointsTimer != 0) {
             // ma has been shot and is now just showing points
             if (ma.pointsTimer++ == 20) {
-                mvprintw(2, ma.x, "%s", alienBlank);
+                mvprintw_text(2, ma.x, "%s", alienBlank);
                 ma.pointsTimer = 0;
                 ma.x = 0;
             }
@@ -460,11 +460,11 @@ void handleTimer(int signal) {
             // ma is grooving across the top of the screen
             ma.x--;
             for (i = 0; i < MA_HEIGHT; i++)
-                mvprintw(2 + i, ma.x, "%s ", sprites[MA][ctype][0].lines[i]);
+                mvprintw_text(2 + i, ma.x, "%s ", sprites[MA][ctype][0].lines[i]);
             // if we have reach the edge then remove ma
             if (ma.x == 0) {
                 for (i = 0; i < MA_HEIGHT; i++)
-                    mvprintw(2 + i, ma.x, "%s ", alienBlank);
+                    mvprintw_text(2 + i, ma.x, "%s ", alienBlank);
             }
         }
     }
@@ -683,9 +683,9 @@ void handleTimer(int signal) {
             game.score += points;
             // remove ma
             for (i = 0; i < MA_HEIGHT; i++)
-                mvprintw(2 + i, ma.x, "%s ", alienBlank);
+                mvprintw_text(2 + i, ma.x, "%s ", alienBlank);
             // draw the number of points
-            mvprintw(2, ma.x, "  %d", points);
+            mvprintw_text(2, ma.x, "  %d", points);
             ma.pointsTimer = 1;
             paintScore();
         }
@@ -902,33 +902,33 @@ void paintIntro() {
     clear();
     attron(COLOR_PAIR(4));
 
-    mvprintw(2, (COLS / 2) - 30, "                _ _   _                     _               ");
-    mvprintw(3, (COLS / 2) - 30, "  __ _ ___  ___(_|_) (_)_ ____   ____ _  __| | ___ _ __ ___ ");
-    mvprintw(4, (COLS / 2) - 30, " / _` / __|/ __| | | | | '_ \\ \\ / / _` |/ _` |/ _ \\ '__/ __|");
-    mvprintw(5, (COLS / 2) - 30, "| (_| \\__ \\ (__| | | | | | | \\ V / (_| | (_| |  __/ |  \\__ \\");
-    mvprintw(6, (COLS / 2) - 30, " \\__,_|___/\\___|_|_| |_|_| |_|\\_/ \\__,_|\\__,_|\\___|_|  |___/");
+    mvprintw_text(2, (COLS / 2) - 30, "                _ _   _                     _               ");
+    mvprintw_text(3, (COLS / 2) - 30, "  __ _ ___  ___(_|_) (_)_ ____   ____ _  __| | ___ _ __ ___ ");
+    mvprintw_text(4, (COLS / 2) - 30, " / _` / __|/ __| | | | | '_ \\ \\ / / _` |/ _` |/ _ \\ '__/ __|");
+    mvprintw_text(5, (COLS / 2) - 30, "| (_| \\__ \\ (__| | | | | | | \\ V / (_| | (_| |  __/ |  \\__ \\");
+    mvprintw_text(6, (COLS / 2) - 30, " \\__,_|___/\\___|_|_| |_|_| |_|\\_/ \\__,_|\\__,_|\\___|_|  |___/");
 
 
     attron(COLOR_PAIR(2));
-    mvprintw( 9, (COLS / 2) - 9, sprites[MA][ctype][0].lines[0]);
-    mvprintw(10, (COLS / 2) - 9, sprites[MA][ctype][0].lines[1]);
+    mvprintw_text( 9, (COLS / 2) - 9, sprites[MA][ctype][0].lines[0]);
+    mvprintw_text(10, (COLS / 2) - 9, sprites[MA][ctype][0].lines[1]);
     attron(COLOR_PAIR(4));
-    mvprintw( 9, (COLS / 2), "= ?  points");
+    mvprintw_text( 9, (COLS / 2), "= ?  points");
 
-    mvprintw(12, (COLS / 2) - 8, sprites[ALIEN30][ctype][0].lines[0]);
-    mvprintw(13, (COLS / 2) - 8, sprites[ALIEN30][ctype][0].lines[1]);
-    mvprintw(12, (COLS / 2), "= 30 points");
+    mvprintw_text(12, (COLS / 2) - 8, sprites[ALIEN30][ctype][0].lines[0]);
+    mvprintw_text(13, (COLS / 2) - 8, sprites[ALIEN30][ctype][0].lines[1]);
+    mvprintw_text(12, (COLS / 2), "= 30 points");
 
-    mvprintw(15, (COLS / 2) - 8, sprites[ALIEN20][ctype][0].lines[0]);
-    mvprintw(16, (COLS / 2) - 8, sprites[ALIEN20][ctype][0].lines[1]);
-    mvprintw(15, (COLS / 2), "= 20 points");
+    mvprintw_text(15, (COLS / 2) - 8, sprites[ALIEN20][ctype][0].lines[0]);
+    mvprintw_text(16, (COLS / 2) - 8, sprites[ALIEN20][ctype][0].lines[1]);
+    mvprintw_text(15, (COLS / 2), "= 20 points");
 
-    mvprintw(18, (COLS / 2) - 8, sprites[ALIEN10][ctype][0].lines[0]);
-    mvprintw(19, (COLS / 2) - 8, sprites[ALIEN10][ctype][0].lines[1]);
-    mvprintw(18, (COLS / 2), "= 10 points");
+    mvprintw_text(18, (COLS / 2) - 8, sprites[ALIEN10][ctype][0].lines[0]);
+    mvprintw_text(19, (COLS / 2) - 8, sprites[ALIEN10][ctype][0].lines[1]);
+    mvprintw_text(18, (COLS / 2), "= 10 points");
 
     attron(COLOR_PAIR(1));
-    mvprintw(LINES - 1, (COLS - 41) / 2, "https://github.com/macdice/ascii-invaders");
+    mvprintw_text(LINES - 1, (COLS - 41) / 2, "https://github.com/macdice/ascii-invaders");
 }
 
 void resetAliens() {

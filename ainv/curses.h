@@ -63,7 +63,15 @@ static char cs_fmtbuf[128];
 #define SPRITE_H 11
 #define SPRITE_BYTES (11 * 4)
 #define FIRST_CHAR 32
-#define NUM_CHARS  95
+#define LAST_CHAR  126
+
+/* Only characters really used by game sprites. All other output uses
+   printw_text()/putText(). */
+static const char cs_sprite_chars[] =
+    " !\"$%&'+,-./;@AMOVWZ\\^_abcdehimnopqrsuv{|}~";
+#define NUM_SPRITE_CHARS (sizeof(cs_sprite_chars) - 1)
+
+static unsigned char cs_char_to_sprite[128];
 
 static void cs_mark(int y, int x)
 {
@@ -169,6 +177,7 @@ static void cs_format(char *out, int cap, const char *fmt, va_list ap)
 }
 
 static void cs_addch(int ch);
+static void move(int y, int x);
 
 static void cs_vprintw_fmt(const char *fmt, va_list ap)
 {
@@ -207,7 +216,7 @@ static void cs_mark_all_rows(void)
 
 static int cs_build_color_sprites(unsigned char color)
 {
-    int i;
+    int i, nchars;
     unsigned int base;
 
     color &= 7;
@@ -215,28 +224,16 @@ static int cs_build_color_sprites(unsigned char color)
         return cs_sprite_base[color] != 0;
     cs_sprite_tried |= (unsigned char)1 << color;
 
-    /* First line: 79 chars (32..110), second line: 16 chars (111..126). */
-    for (i = 0; i < 79; i++)
-        cs_linebuf[i] = (char)(FIRST_CHAR + i);
-    cs_linebuf[79] = '\0';
-    putText(cs_linebuf, 0, 0, color);
-
-    for (i = 0; i < NUM_CHARS - 79; i++)
-        cs_linebuf[i] = (char)(FIRST_CHAR + 79 + i);
-    cs_linebuf[NUM_CHARS - 79] = '\0';
-    putText(cs_linebuf, 0, SPRITE_H, color);
+    nchars = (int)NUM_SPRITE_CHARS;
+    putText(cs_sprite_chars, 0, 0, color);
 
     pauseGraph(1);
-    base = getmemPPU(NUM_CHARS * SPRITE_BYTES);
+    base = getmemPPU((unsigned int)nchars * SPRITE_BYTES);
     cs_sprite_base[color] = base;
     if (base) {
-        for (i = 0; i < NUM_CHARS; i++) {
-            unsigned int from;
-            if (i < 79)
-                from = 0100000 + i;
-            else
-                from = 0100000 + SPRITE_H * 80 + (i - 79);
-            copySprite(from, base + (unsigned int)i * SPRITE_BYTES);
+        for (i = 0; i < nchars; i++) {
+            copySprite(0100000 + i,
+                       base + (unsigned int)i * SPRITE_BYTES);
         }
     }
     pauseGraph(0);
@@ -247,19 +244,34 @@ static int cs_build_color_sprites(unsigned char color)
     return base != 0;
 }
 
-static void printw_text(const char *fmt, ...)
+static void cs_vprintw_text(const char *fmt, va_list ap)
 {
-    va_list ap;
     int i;
 
-    va_start(ap, fmt);
     cs_format(cs_fmtbuf, (int)sizeof(cs_fmtbuf), fmt, ap);
-    va_end(ap);
-
     cs_mode_text = 1;
     for (i = 0; cs_fmtbuf[i]; i++)
         cs_addch((unsigned char)cs_fmtbuf[i]);
     cs_mode_text = 0;
+}
+
+static void printw_text(const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    cs_vprintw_text(fmt, ap);
+    va_end(ap);
+}
+
+static void mvprintw_text(int y, int x, const char *fmt, ...)
+{
+    va_list ap;
+
+    move(y, x);
+    va_start(ap, fmt);
+    cs_vprintw_text(fmt, ap);
+    va_end(ap);
 }
 
 static void cs_draw_sprite_span(int y, int start, int end, int trim)
@@ -298,7 +310,7 @@ static void cs_draw_sprite_span(int y, int start, int end, int trim)
                     part = 79;
                 for (int i = 0; i < part; i++) {
                     unsigned char ch = cs_ch[y][run_start + off + i];
-                    if (ch < FIRST_CHAR || ch >= FIRST_CHAR + NUM_CHARS)
+                    if (ch < FIRST_CHAR || ch > LAST_CHAR)
                         ch = ' ';
                     buf[i] = (char)ch;
                 }
@@ -308,14 +320,17 @@ static void cs_draw_sprite_span(int y, int start, int end, int trim)
             }
         } else {
             unsigned int base = cs_sprite_base[col];
+            unsigned char idx = 0;
 
-            if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS)
-                c = ' ';
-            if (base) {
+            if (c >= FIRST_CHAR && c <= LAST_CHAR)
+                idx = cs_char_to_sprite[c];
+            if (base && idx) {
                 drawSprite(x * 8, y * 11,
-                           base + (unsigned int)(c - FIRST_CHAR) * SPRITE_BYTES);
+                           base + (unsigned int)(idx - 1) * SPRITE_BYTES);
             } else {
                 char one[2];
+                if (c < FIRST_CHAR || c > LAST_CHAR)
+                    c = ' ';
                 one[0] = (char)c;
                 one[1] = '\0';
                 putText(one, x * 8, y * 11, col);
@@ -467,14 +482,20 @@ static void attron(int attr)
 
 static void initscr(void)
 {
+    int i;
+
     resetScreen();
     if (!initKeyb())
         return;
     if (!initGraph())
         return;
 
+    for (i = 0; cs_sprite_chars[i]; i++)
+        cs_char_to_sprite[(unsigned char)cs_sprite_chars[i]] =
+            (unsigned char)(i + 1);
+
     cs_clear_buffer();
-    for (int i = 0; i < 8; i++)
+    for (i = 0; i < 8; i++)
         cs_pair_fg[i] = COLOR_WHITE;
 
     cs_full_clear = 0;

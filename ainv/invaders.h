@@ -39,7 +39,7 @@ typedef struct Sprite {
 
 #define BOMB_ANIM_SIZE 4 // "frames" in bomb anim
 
-#define FPS 15          // frames per second
+#define FPS 10          // frames per second
 #define PAINT_WAIT 2    // how many frames between row repaints
 
 #define ASCII 0
