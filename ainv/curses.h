@@ -26,29 +26,23 @@
 
 #define TRUE 1
 #define FALSE 0
-#define OK 0
-#define ERR (-1)
 #ifndef NULL
 #define NULL 0
 #endif
 
 #define stdscr 0
 
-#define KEY_LEFT  0x101
-#define KEY_RIGHT 0x102
-#define KEY_UP    0x103
-#define KEY_DOWN  0x104
-
-/* libgraph.h already defines COLOR_BLACK..COLOR_WHITE (0..7). */
+/* libgraph.h / light_libgraph.h defines COLOR_BLACK..COLOR_WHITE (0..7). */
 #define COLOR_PAIR(n) ((n) << 8)
 
+#define CS_TEXT_BIT 8
+
 /* ------------------------------------------------------------------ */
-/* Screen buffer                                                       */
+/* Screen buffer: character + attribute (color 0..7, text flag 8)      */
 /* ------------------------------------------------------------------ */
 
 static unsigned char cs_ch[LINES][COLS];
-static unsigned char cs_col[LINES][COLS];
-static unsigned char cs_text[LINES][COLS];
+static unsigned char cs_attr[LINES][COLS];
 static unsigned char cs_mode_text;
 static signed char cs_dirty_min[LINES];
 static signed char cs_dirty_max[LINES];
@@ -61,6 +55,9 @@ static int cs_active;
 static int score_line_initialized;
 static unsigned int cs_sprite_base[8];
 static unsigned char cs_sprite_tried;
+
+static char cs_linebuf[COLS + 1];
+static char cs_fmtbuf[128];
 
 #define SPRITE_W 8
 #define SPRITE_H 11
@@ -83,9 +80,8 @@ static void cs_put(int y, int x, unsigned char ch, unsigned char col)
     if (y < 0 || y >= LINES || x < 0 || x >= COLS)
         return;
     cs_ch[y][x] = ch;
-    cs_col[y][x] = col;
-    cs_text[y][x] = cs_mode_text;
-    cs_used_colors |= (unsigned int)1 << (col & 7);
+    cs_attr[y][x] = (unsigned char)((col & 7) |
+                                    (cs_mode_text ? CS_TEXT_BIT : 0));
     cs_mark(y, x);
 }
 
@@ -95,8 +91,7 @@ static void cs_clear_buffer(void)
     for (y = 0; y < LINES; y++) {
         for (x = 0; x < COLS; x++) {
             cs_ch[y][x] = ' ';
-            cs_col[y][x] = COLOR_WHITE;
-            cs_text[y][x] = 0;
+            cs_attr[y][x] = COLOR_WHITE;
         }
         cs_dirty_min[y] = -1;
         cs_dirty_max[y] = -1;
@@ -111,14 +106,6 @@ static void cs_clear_buffer(void)
 /* Tiny text formatting (only what the game needs)                     */
 /* ------------------------------------------------------------------ */
 
-static void cs_buf_putc(char *out, int *pos, int cap, char c)
-{
-    if (*pos < cap - 1) {
-        out[*pos] = c;
-        (*pos)++;
-    }
-}
-
 static void cs_format(char *out, int cap, const char *fmt, va_list ap)
 {
     int pos = 0;
@@ -126,81 +113,55 @@ static void cs_format(char *out, int cap, const char *fmt, va_list ap)
     while (*fmt && pos < cap - 1) {
         char c = *fmt++;
         if (c != '%') {
-            cs_buf_putc(out, &pos, cap, c);
+            out[pos++] = c;
             continue;
         }
         if (*fmt == '%') {
-            cs_buf_putc(out, &pos, cap, '%');
+            out[pos++] = '%';
             fmt++;
             continue;
         }
 
-        int left = 0, zero = 0, width = 0;
-        while (*fmt == '-' || *fmt == '0') {
-            if (*fmt == '-') left = 1;
-            else zero = 1;
-            fmt++;
-        }
+        int width = 0;
         while (*fmt >= '0' && *fmt <= '9') {
             width = width * 10 + (*fmt - '0');
             fmt++;
         }
-        while (*fmt == 'l') fmt++;
-
         char spec = *fmt++;
-        char tmp[16];
-        int len = 0;
-        const char *s = tmp;
-        int slen = 0;
 
         if (spec == 's') {
             const char *str = va_arg(ap, const char *);
             if (!str) str = "";
-            while (*str)
-                cs_buf_putc(out, &pos, cap, *str++);
-            continue;
-        } else if (spec == 'c') {
-            tmp[0] = (char)va_arg(ap, int);
-            slen = 1;
-        } else if (spec == 'd' || spec == 'i' || spec == 'u') {
+            while (*str && pos < cap - 1)
+                out[pos++] = *str++;
+        } else if (spec == 'd') {
+            int v = va_arg(ap, int);
             unsigned int uv;
-            if (spec == 'u') {
-                uv = va_arg(ap, unsigned int);
-            } else {
-                int v = va_arg(ap, int);
-                if (v < 0) {
-                    tmp[len++] = '-';
-                    uv = (unsigned int)(-(v + 1)) + 1;
-                } else {
-                    uv = (unsigned int)v;
-                }
-            }
-            {
-                char rev[12];
-                int rn = 0;
-                do {
-                    rev[rn++] = (char)('0' + (uv % 10));
-                    uv /= 10;
-                } while (uv && rn < 12);
-                while (rn > 0 && len < 15)
-                    tmp[len++] = rev[--rn];
-            }
-            slen = len;
-        } else {
-            tmp[0] = spec;
-            slen = 1;
-        }
+            char rev[8];
+            int n = 0, neg = 0, total, pad;
 
-        int pad = width > slen ? width - slen : 0;
-        if (!left) {
-            while (pad-- > 0)
-                cs_buf_putc(out, &pos, cap, zero ? '0' : ' ');
-        }
-        for (int i = 0; i < slen; i++)
-            cs_buf_putc(out, &pos, cap, s[i]);
-        if (left) {
-            while (pad-- > 0)
-                cs_buf_putc(out, &pos, cap, ' ');
+            if (v < 0) {
+                neg = 1;
+                uv = (unsigned int)(-(v + 1)) + 1;
+            } else {
+                uv = (unsigned int)v;
+            }
+            do {
+                rev[n++] = (char)('0' + uv % 10);
+                uv /= 10;
+            } while (uv && n < 8);
+
+            total = n + neg;
+            pad = width > total ? width - total : 0;
+            while (pad-- > 0 && pos < cap - 1)
+                out[pos++] = ' ';
+            if (neg && pos < cap - 1)
+                out[pos++] = '-';
+            while (n > 0 && pos < cap - 1)
+                out[pos++] = rev[--n];
+        } else {
+            if (pos < cap - 1)
+                out[pos++] = spec;
         }
     }
     if (cap > 0)
@@ -211,9 +172,8 @@ static void cs_addch(int ch);
 
 static void cs_vprintw_fmt(const char *fmt, va_list ap)
 {
-    char buf[256];
-    cs_format(buf, (int)sizeof(buf), fmt, ap);
-    for (char *p = buf; *p; p++)
+    cs_format(cs_fmtbuf, (int)sizeof(cs_fmtbuf), fmt, ap);
+    for (char *p = cs_fmtbuf; *p; p++)
         cs_addch((unsigned char)*p);
 }
 
@@ -236,47 +196,6 @@ static void cs_vprintw(const char *fmt, va_list ap)
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
-static void cs_draw_span(int y, int start, int end, int trim)
-{
-    char buf[COLS + 1];
-    int x;
-
-    if (end >= COLS)
-        end = COLS - 1;
-
-    if (trim) {
-        while (start <= end && cs_ch[y][start] == ' ')
-            start++;
-        while (end >= start && cs_ch[y][end] == ' ')
-            end--;
-        if (start > end)
-            return;
-    }
-
-    x = start;
-    while (x <= end) {
-        unsigned char col = cs_col[y][x];
-        int run_start = x;
-
-        while (x <= end && cs_col[y][x] == col)
-            x++;
-
-        int len = x - run_start;
-        for (int off = 0; off < len; ) {
-            int part = len - off;
-            /* putText() keeps a table for 80 pointers, last one is the
-               terminator, so draw at most 79 characters per call. */
-            if (part > 79)
-                part = 79;
-            for (int i = 0; i < part; i++)
-                buf[i] = (char)cs_ch[y][run_start + off + i];
-            buf[part] = '\0';
-            putText(buf, (run_start + off) * 8, y * 11, col);
-            off += part;
-        }
-    }
-}
-
 static void cs_mark_all_rows(void)
 {
     for (int y = 0; y < LINES; y++) {
@@ -288,7 +207,6 @@ static void cs_mark_all_rows(void)
 
 static int cs_build_color_sprites(unsigned char color)
 {
-    char buf[COLS + 1];
     int i;
     unsigned int base;
 
@@ -299,14 +217,14 @@ static int cs_build_color_sprites(unsigned char color)
 
     /* First line: 79 chars (32..110), second line: 16 chars (111..126). */
     for (i = 0; i < 79; i++)
-        buf[i] = (char)(FIRST_CHAR + i);
-    buf[79] = '\0';
-    putText(buf, 0, 0, color);
+        cs_linebuf[i] = (char)(FIRST_CHAR + i);
+    cs_linebuf[79] = '\0';
+    putText(cs_linebuf, 0, 0, color);
 
     for (i = 0; i < NUM_CHARS - 79; i++)
-        buf[i] = (char)(FIRST_CHAR + 79 + i);
-    buf[NUM_CHARS - 79] = '\0';
-    putText(buf, 0, SPRITE_H, color);
+        cs_linebuf[i] = (char)(FIRST_CHAR + 79 + i);
+    cs_linebuf[NUM_CHARS - 79] = '\0';
+    putText(cs_linebuf, 0, SPRITE_H, color);
 
     pauseGraph(1);
     base = getmemPPU(NUM_CHARS * SPRITE_BYTES);
@@ -332,22 +250,21 @@ static int cs_build_color_sprites(unsigned char color)
 static void printw_text(const char *fmt, ...)
 {
     va_list ap;
-    char buf[256];
     int i;
 
     va_start(ap, fmt);
-    cs_format(buf, (int)sizeof(buf), fmt, ap);
+    cs_format(cs_fmtbuf, (int)sizeof(cs_fmtbuf), fmt, ap);
     va_end(ap);
 
     cs_mode_text = 1;
-    for (i = 0; buf[i]; i++)
-        cs_addch((unsigned char)buf[i]);
+    for (i = 0; cs_fmtbuf[i]; i++)
+        cs_addch((unsigned char)cs_fmtbuf[i]);
     cs_mode_text = 0;
 }
 
 static void cs_draw_sprite_span(int y, int start, int end, int trim)
 {
-    char buf[COLS + 1];
+    char *buf = cs_linebuf;
 
     if (end >= COLS)
         end = COLS - 1;
@@ -363,15 +280,16 @@ static void cs_draw_sprite_span(int y, int start, int end, int trim)
 
     for (int x = start; x <= end; ) {
         unsigned char c = cs_ch[y][x];
-        unsigned char col = cs_col[y][x] & 7;
+        unsigned char attr = cs_attr[y][x];
+        unsigned char col = attr & 7;
 
-        if (cs_text[y][x]) {
+        if (attr & CS_TEXT_BIT) {
             /* Pure text cells: draw the whole run with one putText(). */
             int run_start = x;
             int len;
 
-            while (x <= end && cs_text[y][x] &&
-                   (cs_col[y][x] & 7) == col)
+            while (x <= end && (cs_attr[y][x] & CS_TEXT_BIT) &&
+                   (cs_attr[y][x] & 7) == col)
                 x++;
             len = x - run_start;
             for (int off = 0; off < len; ) {
@@ -407,15 +325,6 @@ static void cs_draw_sprite_span(int y, int start, int end, int trim)
     }
 }
 
-static int cs_any_sprite(void)
-{
-    for (int i = 0; i < 8; i++) {
-        if (cs_sprite_base[i])
-            return 1;
-    }
-    return 0;
-}
-
 static void cs_flush_row(int y, int skip_clear)
 {
     int start = cs_dirty_min[y];
@@ -424,11 +333,7 @@ static void cs_flush_row(int y, int skip_clear)
     if (start < 0)
         return;
 
-    /* draw the whole dirty span; it includes spaces on edges */
-    if (cs_any_sprite())
-        cs_draw_sprite_span(y, start, end, skip_clear);
-    else
-        cs_draw_span(y, start, end, skip_clear);
+    cs_draw_sprite_span(y, start, end, skip_clear);
     cs_dirty_min[y] = -1;
     cs_dirty_max[y] = -1;
 }
@@ -537,27 +442,6 @@ static void clrtoeol(void)
         cs_put(cs_y, x, ' ', COLOR_WHITE);
 }
 
-static void deleteln(void)
-{
-    int y, x;
-    for (y = cs_y; y < LINES - 1; y++) {
-        for (x = 0; x < COLS; x++) {
-            cs_ch[y][x] = cs_ch[y + 1][x];
-            cs_col[y][x] = cs_col[y + 1][x];
-            cs_text[y][x] = cs_text[y + 1][x];
-        }
-        cs_dirty_min[y] = 0;
-        cs_dirty_max[y] = COLS - 1;
-    }
-    for (x = 0; x < COLS; x++) {
-        cs_ch[LINES - 1][x] = ' ';
-        cs_col[LINES - 1][x] = COLOR_WHITE;
-        cs_text[LINES - 1][x] = 0;
-    }
-    cs_dirty_min[LINES - 1] = 0;
-    cs_dirty_max[LINES - 1] = COLS - 1;
-}
-
 static void start_color(void) { }
 static void cbreak(void) { }
 static void noecho(void) { }
@@ -574,6 +458,7 @@ static void attron(int attr)
 {
     int pair = (attr >> 8) & 7;
     cs_cur_color = cs_pair_fg[pair];
+    cs_used_colors |= (unsigned int)1 << (cs_cur_color & 7);
 }
 
 /* ------------------------------------------------------------------ */
@@ -591,7 +476,6 @@ static void initscr(void)
     cs_clear_buffer();
     for (int i = 0; i < 8; i++)
         cs_pair_fg[i] = COLOR_WHITE;
-    cs_pair_fg[0] = COLOR_WHITE;
 
     cs_full_clear = 0;
     cs_active = 1;

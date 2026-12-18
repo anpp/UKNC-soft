@@ -274,11 +274,10 @@ void resetShields();
 void initGame();
 void cleanUp();
 void handleTimer(int signal);
-void paintAlienRow(int row, int clean);
+void paintAlienRow(int row);
 void paintGunner();
 void paintIntro();
 void paintExplodingAlien(int y, int x);
-void removeAlien(int y, int x);
 void paintScore();
 void trimAliens();
 void addBomb(int x, int y);
@@ -513,7 +512,7 @@ void handleTimer(int signal) {
         aliens.paintWait = (PAINT_WAIT * aliens.count)
             / (aliens.cols * aliens.rows);
         aliens.paintRow--;
-        paintAlienRow(aliens.paintRow, 0);
+        paintAlienRow(aliens.paintRow);
         if (aliens.paintRow <= aliens.emptyTop) {
             // time to move the block of aliens
             aliens.paintRow = aliens.emptyBottom;               // reset counter
@@ -808,14 +807,6 @@ void paintExplodingAlien(int y, int x) {
     }
 }
 
-void removeAlien(int y, int x) {
-    int i;
-    for (i = 0; i < ALIEN_HEIGHT; i++) {
-        move((y * ALIEN_HEIGHT) + aliens.y + i, (x * ALIEN_WIDTH) + aliens.x);
-        printw("%s", alienBlank);
-    }
-}
-
 void paintScore() {
     attron(COLOR_PAIR(4));
     if (aliens.y > 0) {
@@ -841,13 +832,9 @@ void paintScore() {
  * @param row which row of aliens to draw
  * @param clean whether to paint the line above this row of aliens white
  */
-void paintAlienRow(int row, int clean) {
+void paintAlienRow(int row) {
     int x, i;
 
-    if (clean) {
-        move((row * ALIEN_HEIGHT) + aliens.y - 1, 0);
-        deleteln();
-    }
     attron(COLOR_PAIR(4));
     // draw the alien space ships
     // this is a slight kludge - occasionally bits of explosion were left
