@@ -107,7 +107,6 @@ static void cs_clear_buffer(void)
     cs_y = 0;
     cs_x = 0;
     cs_cur_color = COLOR_WHITE;
-    cs_used_colors = (unsigned int)1 << (COLOR_WHITE & 7);
 }
 
 /* ------------------------------------------------------------------ */
@@ -530,6 +529,13 @@ static void initscr(void)
     cs_clear_buffer();
     for (i = 0; i < 8; i++)
         cs_pair_fg[i] = COLOR_WHITE;
+
+    /* Preload sprite sets for all game colors. */
+    cs_used_colors =
+        ((unsigned int)1 << (COLOR_GREEN & 7)) |
+        ((unsigned int)1 << (COLOR_RED & 7)) |
+        ((unsigned int)1 << (COLOR_YELLOW & 7)) |
+        ((unsigned int)1 << (COLOR_WHITE & 7));
 
     cs_full_clear = 0;
     cs_active = 1;

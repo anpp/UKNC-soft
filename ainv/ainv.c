@@ -798,6 +798,8 @@ void paintGunner() {
 
 void paintExplodingAlien(int y, int x) {
     int i;
+
+    attron(COLOR_PAIR(7));   // yellow explosion
     for (i = 0; i < ALIEN_HEIGHT; i++) {
         move((y * ALIEN_HEIGHT) + aliens.y + i, (x * ALIEN_WIDTH) + aliens.x
             + (y > aliens.paintRow ? aliens.direction : 0));    
@@ -805,6 +807,7 @@ void paintExplodingAlien(int y, int x) {
                 // alien drawing technique
         printw("%s", sprites[ALIEN_EXPLODE][ctype][0].lines[i]);
     }
+    attron(COLOR_PAIR(4));   // restore white
 }
 
 void paintScore() {
@@ -855,15 +858,18 @@ void paintAlienRow(int row) {
                     if (base_x + j >= 0 && base_x + j < COLS)
                         cs_linebuf[base_x + j] = line[j];
             } else if (alien == ALIEN_EXPLODE1) {
-                /* Keep the explosion already on the screen. */
+                /* Keep the explosion already on the screen untouched. */
                 for (j = 0; j < ALIEN_WIDTH; j++)
                     if (base_x + j >= 0 && base_x + j < COLS)
-                        cs_linebuf[base_x + j] = (char)cs_ch[top + i][base_x + j];
+                        cs_linebuf[base_x + j] = 0;
             }
         }
 
-        for (col = 0; col < COLS; col++)
-            curses_put_cell(top + i, col, (unsigned char)cs_linebuf[col]);
+        for (col = 0; col < COLS; col++) {
+            unsigned char ch = (unsigned char)cs_linebuf[col];
+            if (ch != 0)
+                curses_put_cell(top + i, col, ch);
+        }
     }
 
     /* Advance explosion states after the row has been rendered. */
