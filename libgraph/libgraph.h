@@ -33,7 +33,7 @@ extern void copySprite(unsigned addr_from, unsigned addr_to);
 extern void drawSprite(int x, int y, unsigned addr);
 extern void setScreenShift(int shift);   //вертикальный сдвиг экрана пользователя в строках
 
-void rect(int x1, int y1, int x2, int y2, unsigned int color)
+static void rect(int x1, int y1, int x2, int y2, unsigned int color)
 {
     fillRect(x1, y1, x1, y2, color);
     fillRect(x1, y1, x2, y1, color);
@@ -50,7 +50,7 @@ void putText2(const char *str, unsigned int x, unsigned int y, unsigned int colo
 */
 
 //putText с обработкой переносов
-void putText1(const char *str, int x, int y, unsigned int color, unsigned int bold_value) 
+static void putText1(const char *str, int x, int y, unsigned int color, unsigned int bold_value) 
 {
     for (unsigned int start_x = x; *str; str++) 
     {
@@ -65,7 +65,7 @@ void putText1(const char *str, int x, int y, unsigned int color, unsigned int bo
     }
 }
 
-void outK0(char *a)
+static void outK0(char *a)
 {
     register char *regK0 = (char *)0177564;
     while(*a != 0)
@@ -76,7 +76,7 @@ void outK0(char *a)
 }
 
 
-void resetScreen()
+static void resetScreen()
 {
     outK0("\033%!3\f");
 }
