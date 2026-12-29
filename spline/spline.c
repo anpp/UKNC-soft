@@ -27,6 +27,7 @@
 #include "../libgraph/libgraph.h"
 #include "../libkeyb/libkeyb.h"
 #include "../libmouse/libmouse.h"
+#include "../ftoa/ftoa.h"
 
 #define WIDTH   640
 #define HEIGHT  264
@@ -40,6 +41,10 @@
 #define COLOR_AXIS  COLOR_GREEN         /* оси (оригинал: зелёный, VGA 4) */
 #define COLOR_DOT   COLOR_YELLOW        /* маркер точки (оригинал: жёлтый, VGA 14) */
 #define COLOR_CURVE COLOR_WHITE         /* сплайн (оригинал: белый, VGA 15) */
+#define COLOR_LABEL COLOR_CYAN          /* подписи чисел на сетке */
+
+#define POINT_RADIUS    4               /* радиус кружка-маркера точки, пикселей */
+#define GRID_LABEL_STEP 10              /* шаг чисел на сетке (одна клетка = 10) */
 
 #define SPLINE_STEP_PX  2               /* шаг выборки сплайна по X, пикселей */
 
@@ -93,11 +98,14 @@ void OnKeyEvent(bool Up, unsigned char key_code)
 
 /*
  * Округление d/ODIN к ближайшему узлу сетки.
- * Как round из SPLINVGA.PAS: trunc(v + 0.5).
+ * Как round из SPLINVGA.PAS — к ближайшему, с симметричной
+ * обработкой отрицательных значений (клики левее/выше центра).
  */
 static int roundDiv(int d)
 {
-    return (int)(((float)d) / (float)ODIN + 0.5f);
+    if (d >= 0)
+        return (d + ODIN / 2) / ODIN;
+    return -((-d + ODIN / 2) / ODIN);
 }
 
 /* пиксель маркера с отсечением за пределами экрана
@@ -129,15 +137,73 @@ static void addPoint(int mx, int my)
     nodeY[nodeCount] = (float)(-ky);    /* ось Y направлена вверх */
     nodeCount++;
 
-    /* маркер "+" в узле (как в оригинале: центр и 4 соседних пикселя) */
+    /* маркер точки — крупный жёлтый кружок (circle с радиусом POINT_RADIUS)
+     * и пиксель в центре; в оригинале перед прорисовкой курсор прячется
+     * (int 33h ax=2) и показывается обратно (ax=1).
+     * У circle() нет отсечения по границам экрана, поэтому для узлов
+     * у самых краёв (где кружок не помещается) рисуем крестик "+" */
     int sx = CENTER_X + kx * ODIN;
     int sy = CENTER_Y + ky * ODIN;
 
-    putDot(sx, sy);
-    putDot(sx - 1, sy);
-    putDot(sx + 1, sy);
-    putDot(sx, sy - 1);
-    putDot(sx, sy + 1);
+    hideMouse();
+    if (sx - POINT_RADIUS >= 0 && sx + POINT_RADIUS < WIDTH &&
+        sy - POINT_RADIUS >= 0 && sy + POINT_RADIUS < HEIGHT) {
+        circle(sx, sy, POINT_RADIUS, COLOR_DOT);
+        putDot(sx, sy);
+    } else {
+        putDot(sx, sy);
+        putDot(sx - 1, sy);
+        putDot(sx + 1, sy);
+        putDot(sx, sy - 1);
+        putDot(sx, sy + 1);
+    }
+    showMouse();
+}
+
+/*
+ * Подписи чисел по сетке: в узлах через клетку идут ±10, ±20, ±30...
+ * (GRID_LABEL_STEP на клетку ODIN px), в центре — 0.
+ * Как и в SPLINVGA.PAS, ось Y направлена вверх (вверх — плюс).
+ * Подписи X ставятся в два ряда (чётные/нечётные линии), чтобы
+ * соседние числа не накладывались при шаге линий 20 px и ширине
+ * символа 8 px.
+ */
+static void drawGridLabels(void)
+{
+    char buf[16];
+
+    /* подписи оси X — под горизонтальной осью */
+    for (int k = -WIDTH / ODIN / 2; k <= WIDTH / ODIN / 2 - 1; k++) {
+        int sx = CENTER_X + k * ODIN;
+        if (k == 0 || sx < 0 || sx >= WIDTH)
+            continue;
+
+        ftoa((float)(k * GRID_LABEL_STEP), buf, 0);
+        int len = 0;
+        while (buf[len])
+            len++;
+
+        int tx = sx - len * 4;          /* центрируем под линией */
+        if (tx < 0 || tx + len * 8 > WIDTH)
+            continue;                   /* крайняя подпись не помещается */
+
+        int ty = (k & 1) ? CENTER_Y + 3 : CENTER_Y + 15;
+        putText(buf, tx, ty, COLOR_LABEL);
+    }
+
+    /* подписи оси Y — справа от вертикальной оси */
+    for (int k = -HEIGHT / ODIN / 2; k <= HEIGHT / ODIN / 2; k++) {
+        int sy = CENTER_Y + k * ODIN;
+        if (k == 0 || sy < 0 || sy >= HEIGHT)
+            continue;
+
+        ftoa((float)(-k * GRID_LABEL_STEP), buf, 0);    /* вверх — плюс */
+        putText(buf, CENTER_X + 4, sy - 5, COLOR_LABEL);
+    }
+
+    /* 0 в начале координат */
+    ftoa(0.0f, buf, 0);
+    putText(buf, CENTER_X + 4, CENTER_Y - 12, COLOR_LABEL);
 }
 
 /*
@@ -151,9 +217,9 @@ static void drawGrid(void)
         int x1 = CENTER_X - k * ODIN;
         int x2 = CENTER_X + k * ODIN;
         if (x1 >= 0)
-            line(x1, 0, x1, HEIGHT - 1, COLOR_GRID);
+            fillRect(x1, 0, x1, HEIGHT - 1, COLOR_GRID);
         if (x2 < WIDTH)
-            line(x2, 0, x2, HEIGHT - 1, COLOR_GRID);
+            fillRect(x2, 0, x2, HEIGHT - 1, COLOR_GRID);
     }
 
     /* горизонтальные линии: y = CENTER_Y ± k*ODIN */
@@ -161,14 +227,16 @@ static void drawGrid(void)
         int y1 = CENTER_Y - k * ODIN;
         int y2 = CENTER_Y + k * ODIN;
         if (y1 >= 0)
-            line(0, y1, WIDTH - 1, y1, COLOR_GRID);
+            fillRect(0, y1, WIDTH - 1, y1, COLOR_GRID);
         if (y2 < HEIGHT)
-            line(0, y2, WIDTH - 1, y2, COLOR_GRID);
+            fillRect(0, y2, WIDTH - 1, y2, COLOR_GRID);
     }
 
     /* оси */
-    line(CENTER_X, 0, CENTER_X, HEIGHT - 1, COLOR_AXIS);
-    line(0, CENTER_Y, WIDTH - 1, CENTER_Y, COLOR_AXIS);
+    fillRect(CENTER_X, 0, CENTER_X, HEIGHT - 1, COLOR_AXIS);
+    fillRect(0, CENTER_Y, WIDTH - 1, CENTER_Y, COLOR_AXIS);
+
+    drawGridLabels();
 }
 
 /*
@@ -232,8 +300,11 @@ static void drawSpline(void)
     int MaxNode = nodeCount - 1;        /* число отрезков (MaxNode из оригинала) */
     int n = MaxNode - 1;                /* размерность трёхдиагональной системы */
 
-    /* сортировка узлов по X пузырьком (как в оригинале) */
-    for (int j = MaxNode; j >= 2; j--)
+    /* сортировка узлов по X пузырьком (как в оригинале).
+     * Оригинальный цикл j downto 2 даёт на один проход меньше нужного
+     * (MaxNode-1 вместо MaxNode), поэтому у точек, поставленных не по
+     * возрастанию X, массив мог остаться неотсортированным. */
+    for (int j = MaxNode; j >= 1; j--)
         for (int i = 0; i <= j - 1; i++)
             if (nodeX[i] > nodeX[i+1]) {
                 float tx = nodeX[i]; nodeX[i] = nodeX[i+1]; nodeX[i+1] = tx;
@@ -326,12 +397,14 @@ void main()
     printBottom(18, "SPACE - spline");
     printBottom(36, "AR2 - exit");
 
-    showMouse();
-
     while (true) {
-        /* --- новая сессия: сетка и пустой список точек --- */
+        /* --- новая сессия: сетка и пустой список точек ---
+         * курсор спрятан на время clearScreen/drawGrid
+         * (в оригинале сетка рисуется до показа курсора) */
+        hideMouse();
         clearScreen();
         drawGrid();
+        showMouse();
 
         nodeCount = 0;
         hasPendingClick = false;
