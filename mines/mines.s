@@ -1391,8 +1391,9 @@ _drawMenuButton:
 	tstb	r2
 	beq	L_132
 	inc	r3
-	mov	r3,r0
+	mov	r3,-(sp)
 	jsr	pc,_strlen
+	add	$02,sp
 	mov	$023,r5
 	sub	r0,r5
 	asl	r5
@@ -1444,8 +1445,9 @@ L_133:
 	tstb	r2
 	beq	L_132
 	inc	r3
-	mov	r3,r0
+	mov	r3,-(sp)
 	jsr	pc,_strlen
+	add	$02,sp
 	add	$0113,r4
 	mov	$023,r5
 	sub	r0,r5
@@ -1790,7 +1792,7 @@ _drawInitialBoard:
 	mov	r3,-(sp)
 	mov	r4,-(sp)
 	mov	r5,-(sp)
-	add	$-016,sp
+	add	$-014,sp
 	mov	$03,_currentState
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
@@ -1852,45 +1854,45 @@ _drawInitialBoard:
 	mov	$_drawSmile,r3
 	jsr	pc,(r3)
 	mov	_total_mines,-(sp)
-	mov	_offset_y,r5
-	add	$-033,r5
-	mov	r5,-(sp)
+	mov	_offset_y,r0
+	add	$-033,r0
+	mov	r0,-(sp)
 	mov	_offset_x,-(sp)
 	mov	$_drawNumberDisplay,r2
 	jsr	pc,(r2)
 	mov	_seconds,-(sp)
-	mov	_offset_y,r0
-	add	$-033,r0
-	mov	r0,-(sp)
+	mov	_offset_y,r1
+	add	$-033,r1
+	mov	r1,-(sp)
 	mov	_field_w,r0
 	ash	$04,r0	
 	add	_offset_x,r0
 	add	$-061,r0
 	mov	r0,-(sp)
 	jsr	pc,(r2)
-	mov	_field_w,026(sp)
+	mov	_field_w,024(sp)
 	add	$022,sp
-	tst	04(sp)
+	tst	02(sp)
 	bgt	L_226
 	jmp	L_174
 L_226:
 	mov	_field_h,r5
 	mov	$_board_copy,r3
 	mov	$_board,r4
-	mov	04(sp),r0
+	mov	02(sp),r0
 	asl	r0
 	asl	r0
 	asl	r0
-	sub	04(sp),r0
+	sub	02(sp),r0
 	asl	r0
-	mov	r0,06(sp)
+	mov	r0,04(sp)
 	mov	r0,r1
 	add	r3,r1
 	tst	r5
 	bgt	L_227
 	jmp	L_179
 L_227:
-	mov	$_board,010(sp)
+	mov	$_board,06(sp)
 	sub	$_board_copy+016,r1
 	clc
 	ror	r1
@@ -1910,41 +1912,40 @@ L_227:
 	neg	r2
 	bic	$-0100000,r2
 	inc	r2
-	mov	r5,(sp)
-	mov	r4,012(sp)
-	mov	$_board,r4
+	mov	r4,010(sp)
+	mov	r2,r4
+	mov	$_board,r2
 L_175:
-	mov	(sp),-(sp)
-	mov	r4,r1
-	mov	r3,r0
-	mov	$_memcpy,r5
-	jsr	pc,(r5)
+	mov	r5,-(sp)
+	mov	r2,-(sp)
+	mov	r3,-(sp)
+	jsr	pc,_memcpy
 	add	$016,r3
-	add	$016,r4
-	add	$02,sp
-	sob	r2,L_175
-	mov	(sp),r5
-	mov	012(sp),r4
+	add	$016,r2
+	add	$06,sp
+	sob	r4,L_175
+	mov	010(sp),r4
 L_178:
-	mov	06(sp),r2
+	mov	04(sp),r2
 	add	$_board,r2
 	tst	r5
 	ble	L_177
 L_176:
 	mov	r5,-(sp)
-	clr	r1
-	mov	r4,r0
+	clr	-(sp)
+	mov	r4,-(sp)
 	jsr	pc,_memset
 	mov	$016,r0
 	add	r4,r0
-	add	$02,sp
+	add	$06,sp
 	cmp	r2,r0
 	beq	L_180
 	mov	r5,-(sp)
-	clr	r1
+	clr	-(sp)
+	mov	r0,-(sp)
 	jsr	pc,_memset
 	add	$034,r4
-	add	$02,sp
+	add	$06,sp
 	cmp	r2,r4
 	bne	L_176
 L_180:
@@ -1952,22 +1953,22 @@ L_180:
 	bgt	L_228
 	jmp	L_174
 L_228:
-	movb	_initBySmile,015(sp)
-	clr	010(sp)
+	movb	_initBySmile,013(sp)
+	clr	06(sp)
 	clr	r1
-	mov	04(sp),012(sp)
+	mov	02(sp),010(sp)
 L_187:
-	mov	010(sp),r0
-	tstb	015(sp)
+	mov	06(sp),r0
+	tstb	013(sp)
 	beq	L_222
-	mov	010(sp),r3
+	mov	06(sp),r3
 	mul	$07,r3
 	mov	r3,r2
 	asl	r2
-	mov	r2,06(sp)
+	mov	r2,04(sp)
 	clr	r3
 L_181:
-	mov	06(sp),r2
+	mov	04(sp),r2
 	add	$_board_copy,r2
 	add	r3,r2
 	movb	(r2),r4
@@ -1984,7 +1985,7 @@ L_184:
 	bne	L_229
 	jmp	L_195
 L_229:
-	add	04(sp),r0
+	add	02(sp),r0
 	inc	r1
 	br	L_181
 L_177:
@@ -2015,7 +2016,7 @@ L_223:
 	inc	r3
 	cmp	r5,r3
 	beq	L_182
-	add	04(sp),r0
+	add	02(sp),r0
 	br	L_181
 L_222:
 	mov	r1,r2
@@ -2030,18 +2031,18 @@ L_183:
 	inc	r4
 	cmp	r4,r5
 	beq	L_182
-	add	04(sp),r0
+	add	02(sp),r0
 	add	$02,r2
 	asl	r1
 	mov	r0,_cells_to_draw(r1)
 	add	$02,r3
-	add	04(sp),r0
+	add	02(sp),r0
 	cmp	r5,r3
 	bne	L_183
 	mov	r2,r1
 L_182:
-	inc	010(sp)
-	dec	012(sp)
+	inc	06(sp)
+	dec	010(sp)
 	beq	L_230
 	jmp	L_187
 L_230:
@@ -2055,10 +2056,10 @@ L_225:
 	jmp	L_224
 L_231:
 	asl	r1
-	mov	r1,010(sp)
+	mov	r1,06(sp)
 	mov	r1,r3
 	add	$_cells_to_draw-02,r3
-	mov	$___umodhi3,06(sp)
+	mov	$___umodhi3,04(sp)
 	mov	r2,r5
 L_190:
 	jsr	pc,_lfsr
@@ -2066,7 +2067,7 @@ L_190:
 	inc	r1
 	mov	r1,-(sp)
 	mov	r0,-(sp)
-	jsr	pc,@012(sp)
+	jsr	pc,@010(sp)
 	add	$04,sp
 	mov	(r3),r1
 	asl	r0
@@ -2075,22 +2076,22 @@ L_190:
 	dec	r2
 	add	$-02,r3
 	sob	r5,L_190
-	mov	_field_w,04(sp)
+	mov	_field_w,02(sp)
 L_189:
 	mov	$___udivhi3,r5
-	mov	010(sp),r2
+	mov	06(sp),r2
 	add	$-02,r2
 	clc
 	ror	r2
 	inc	r2
 	mov	$_cells_to_draw,r1
-	mov	04(sp),r4
+	mov	02(sp),r4
 L_191:
 	mov	(r1)+,r3
 	mov	_cell_sprite_addr,-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
-	mov	r1,010(sp)
+	mov	r1,06(sp)
 	jsr	pc,(r5)
 	add	$04,sp
 	ash	$04,r0	
@@ -2098,7 +2099,7 @@ L_191:
 	mov	r0,-(sp)
 	mov	r4,-(sp)
 	mov	r3,-(sp)
-	jsr	pc,@016(sp)
+	jsr	pc,@014(sp)
 	add	$04,sp
 	ash	$04,r0	
 	add	_offset_x,r0
@@ -2106,7 +2107,7 @@ L_191:
 	mov	$_drawSprite,r3
 	jsr	pc,(r3)
 	add	$06,sp
-	mov	02(sp),r1
+	mov	(sp),r1
 	dec	r2
 	beq	L_232
 	jmp	L_209
@@ -2115,22 +2116,21 @@ L_174:
 	mov	$01,-(sp)
 	mov	_smileY,-(sp)
 	mov	_smileX,-(sp)
-	mov	$_drawSmile,r5
-	jsr	pc,(r5)
+	mov	$_drawSmile,r0
+	jsr	pc,(r0)
 	mov	$01,_currentState
 	mov	_emptystr,-(sp)
 	mov	$01,-(sp)
-	mov	$_printBottom,r0
-	jsr	pc,(r0)
-	mov	$LC_4,-(sp)
-	mov	$01,-(sp)
 	mov	$_printBottom,r1
 	jsr	pc,(r1)
-	mov	$LC_5,-(sp)
-	mov	$022,-(sp)
+	mov	$LC_4,-(sp)
+	mov	$01,-(sp)
 	mov	$_printBottom,r3
 	jsr	pc,(r3)
-	add	$040,sp
+	mov	$LC_5,-(sp)
+	mov	$022,-(sp)
+	jsr	pc,(r3)
+	add	$036,sp
 	mov	(sp)+,r5
 	mov	(sp)+,r4
 	mov	(sp)+,r3
@@ -2138,8 +2138,8 @@ L_174:
 	rts	pc
 L_195:
 	inc	r1
-	inc	010(sp)
-	dec	012(sp)
+	inc	06(sp)
+	dec	010(sp)
 	beq	L_233
 	jmp	L_187
 L_233:
@@ -2149,8 +2149,8 @@ L_209:
 	br	L_191
 L_224:
 	asl	r1
-	mov	r1,010(sp)
-	mov	$___umodhi3,06(sp)
+	mov	r1,06(sp)
+	mov	$___umodhi3,04(sp)
 	br	L_189
 	.section	.rodata
 LC_6:
