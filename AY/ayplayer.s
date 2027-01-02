@@ -18,6 +18,7 @@
 
 .text
 .globl _ayplayer_beg, _ayplayer_end, _ayplayer_effect_addr
+.globl _ayplayer_start_bg, _ayplayer_done_addr
 
 _ayplayer_beg:
 
@@ -33,6 +34,7 @@ ay_start:
     mov     r4, -(sp)
     mov     r5, -(sp)
 
+    clr     bg_mode
     mov     effect_addr, r0
     mov     r0, fx_ptr
     clr     done_flag
@@ -89,6 +91,69 @@ wait_done:
     mov     (sp)+, r5
     mov     (sp)+, r4
     mov     (sp)+, r3
+    mov     (sp)+, r2
+    mov     (sp)+, r1
+    mov     (sp)+, r0
+    mtps    (sp)+
+    rts     pc
+
+//-----------------------------------------------------------------------------
+// Фоновый запуск: установить обработчик EVNT и сразу вернуться в монитор ПП.
+// Кадры эффекта будут проигрываться в прерывании EVNT параллельно с
+// основным циклом MainPPU (звук не блокирует графику и мышь).
+// При повторном запуске во время звучания просто перезапускает эффект.
+//-----------------------------------------------------------------------------
+_ayplayer_start_bg:
+    mfps    -(sp)
+    mov     r0, -(sp)
+    mov     r1, -(sp)
+    mov     r2, -(sp)
+
+    mtps    $0200                 // запретить прерывания на время настройки
+
+    mov     effect_addr, r0
+    mov     r0, fx_ptr
+    clr     done_flag
+    mov     $1, bg_mode
+
+    // Сбросить флаг завершения в памяти ЦП (если адрес задан).
+    mov     done_addr, r0
+    beq     bg_no_done_clear
+    mov     @$0177010, -(sp)
+    mov     r0, @$0177010
+    clr     @$0177014
+    mov     (sp)+, @$0177010
+bg_no_done_clear:
+
+    // Погасить AY перед стартом/перезапуском.
+    mov     $010, @$0177360
+    clrb    @$0177360
+    mov     $011, @$0177360
+    clrb    @$0177360
+    mov     $012, @$0177360
+    clrb    @$0177360
+    mov     $7, @$0177360
+    mov     $077, r0
+    movb    r0, @$0177360
+
+    tst     active
+    bne     bg_enable
+
+    // Сохранить старые вектор EVNT и управление EVNT в ПП.
+    mov     @$0100, old_irq
+    mov     @$0102, old_pswvec
+    mov     @$0177054, old_port
+
+    // Установить обработчик EVNT.
+    mov     pc, r0
+    add     $(FrameISR - .), r0
+    mov     r0, @$0100
+    mov     $0200, @$0102
+    mov     $1, active
+
+bg_enable:
+    bic     $0400, @$0177054      // разрешить EVNT в ПП
+
     mov     (sp)+, r2
     mov     (sp)+, r1
     mov     (sp)+, r0
@@ -164,6 +229,36 @@ no_mute_noise:
     beq     isr_exit
     mov     $1, done_flag
 
+    tst     bg_mode
+    beq     isr_exit
+
+    // Фоновый режим: закончить эффект, погасить AY, вернуть вектор/порт
+    // и выставить флаг завершения в памяти ЦП.
+    mov     $7, @$0177360
+    mov     $077, r0
+    movb    r0, @$0177360
+    mov     $010, @$0177360
+    clrb    @$0177360
+    mov     $011, @$0177360
+    clrb    @$0177360
+    mov     $012, @$0177360
+    clrb    @$0177360
+
+    mov     old_port, r0
+    mov     r0, @$0177054
+    mov     old_irq, r0
+    mov     r0, @$0100
+    mov     old_pswvec, r0
+    mov     r0, @$0102
+    clr     active
+
+    mov     done_addr, r0
+    beq     isr_exit
+    mov     @$0177010, -(sp)
+    mov     r0, @$0177010
+    mov     $1, @$0177014
+    mov     (sp)+, @$0177010
+
 isr_exit:
     mov     (sp)+, r5
     mov     (sp)+, r4
@@ -179,11 +274,15 @@ isr_exit:
 .even
 _ayplayer_effect_addr:
 effect_addr: .word 0              // адрес эффекта в памяти ПП (заполняет ЦП)
+_ayplayer_done_addr:
+done_addr:   .word 0              // адрес флага завершения в ЦП >> 1 (заполняет ЦП)
 fx_ptr:      .word 0              // текущий указатель чтения .afx в ПП
 old_irq:     .word 0              // старый вектор EVNT @0100
 old_pswvec:  .word 0              // старые flags вектора @0102
 old_port:    .word 0              // старое значение @0177054
 done_flag:   .word 0              // 1 - эффект доигран
+bg_mode:     .word 0              // 1 - фоновый режим (без ожидания в ay_start)
+active:      .word 0              // 1 - фоновый обработчик установлен
 
 .even
 _ayplayer_end:

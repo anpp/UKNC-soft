@@ -17,6 +17,7 @@
     ./../libgraph/libgraph.o \
     ./../common/lfsr.o \
     ./../libppu/libppu.o \
+    ./../AY/ayplayer.o \
     ./mines.o \
     -o mines.sav
 

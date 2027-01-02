@@ -1,5 +1,5 @@
 .text
-.globl _runPPU, _getmemPPU, _freememPPU, _copyMem
+.globl _runPPU, _getmemPPU, _freememPPU, _copyMem, _runPPUAt
 
 
 rsk2 = 0176674
@@ -114,4 +114,20 @@ _copyMem:
     rts   pc
 1:
     mov   $0, r0        //0 - ошибка
+    rts   pc
+
+
+//Запуск кода ПП по уже известному адресу в памяти ПП
+//Аргумент: 2(sp) - адрес кода в памяти ПП.
+//Возвращает 1 при успехе, 0 при ошибке.
+_runPPUAt:
+    mov   2(sp), addrPP
+    movb  $030, command //запуск
+    mput  mp
+    bne   1f
+
+    mov   $1, r0
+    rts   pc
+1:
+    mov   $0, r0
     rts   pc

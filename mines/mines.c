@@ -7,6 +7,39 @@
 #include "cell.h"
 #include "segments7digit.h"
 
+// Звук проигрыша: streets_of_rage_2/noname004.afx (124 байта, чётный размер).
+// Лежит в памяти ЦП и копируется в ПП через copyMem().
+static const unsigned char lose_sound_data[124] __attribute__((aligned(2))) = {
+    0x7f, 0xa8, 0x08, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5f, 0x10, 0x5f, 0x19, 0x5f, 0x10,
+    0x5f, 0x19, 0x5e, 0x10, 0x5e, 0x19, 0x5d, 0x10,
+    0x5d, 0x19, 0x5c, 0x10, 0x5c, 0x19, 0x5b, 0x10,
+    0x5b, 0x19, 0x5a, 0x10, 0x5a, 0x19, 0x59, 0x10,
+    0x59, 0x19, 0x58, 0x10, 0x58, 0x19, 0x57, 0x10,
+    0x57, 0x19, 0x56, 0x10, 0x56, 0x19, 0x55, 0x10,
+    0x55, 0x19, 0x54, 0x10, 0x54, 0x19, 0x53, 0x10,
+    0x53, 0x19, 0x52, 0x10, 0x52, 0x19, 0x51, 0x10,
+    0x51, 0x19, 0xd0, 0x20
+};
+
+// AY-плеер (AY/ayplayer.s, линкуется как ayplayer.o)
+extern unsigned char ayplayer_beg[];
+extern unsigned char ayplayer_end[];
+extern unsigned char ayplayer_start_bg[];
+extern unsigned short ayplayer_effect_addr;
+extern unsigned short ayplayer_done_addr;
+
+volatile unsigned short ay_done = 1;
+unsigned int ay_effect_ppu = 0;
+unsigned int ay_player_ppu = 0;
+bool ay_ready = false;
+
 #define SCREEN_W   640
 #define SCREEN_H   264
 
@@ -142,6 +175,54 @@ void stopTimer()
 void startTimer()
 {
     setOnFrame(OnFrameEvent);
+}
+
+// Запуск звука проигрыша. Вызывается при остановленном (через pauseGraph)
+// основном цикле ПП: монитор ПП в этот момент обрабатывает команды К2.
+void startLoseSound()
+{
+    unsigned int size;
+
+    if (!ay_ready)
+    {
+        ay_effect_ppu = getmemPPU(sizeof(lose_sound_data));
+        if (!ay_effect_ppu)
+            return;
+
+        if (!copyMem((unsigned int)lose_sound_data, ay_effect_ppu,
+                     sizeof(lose_sound_data) / 2)) {
+            freememPPU(ay_effect_ppu);
+            ay_effect_ppu = 0;
+            return;
+        }
+
+        // Адреса для ПП-плеера: эффект в ПП и флаг завершения в ЦП.
+        ayplayer_effect_addr = (unsigned short)ay_effect_ppu;
+        ayplayer_done_addr = (unsigned short)(((unsigned int)&ay_done) >> 1);
+
+        size = (unsigned int)(ayplayer_end - ayplayer_beg);
+        ay_player_ppu = getmemPPU(size);
+        if (!ay_player_ppu) {
+            freememPPU(ay_effect_ppu);
+            ay_effect_ppu = 0;
+            return;
+        }
+
+        if (!copyMem((unsigned int)ayplayer_beg, ay_player_ppu, size / 2)) {
+            freememPPU(ay_player_ppu);
+            freememPPU(ay_effect_ppu);
+            ay_player_ppu = 0;
+            ay_effect_ppu = 0;
+            return;
+        }
+
+        ay_ready = true;
+    }
+
+    ay_done = 0;
+    if (!runPPUAt(ay_player_ppu +
+                  (unsigned int)(ayplayer_start_bg - ayplayer_beg)))
+        ay_done = 1;
 }
 
 void drawFlag(int x, int y)
@@ -526,6 +607,15 @@ void openCell(int startX, int startY)
         drawCell(startX, startY);
         innercellcolor = COLOR_WHITE;
         gameOver = true;
+
+        // Запустить звук проигрыша в фоне (ПП EVNT), пока идёт тряска.
+        // pauseGraph ненадолго останавливает MainPPU, чтобы монитор ПП
+        // принял команды getmemPPU/copyMem/runPPUAt; затем графика
+        // продолжает работать, а звук идёт параллельно.
+        pauseGraph(true);
+        startLoseSound();
+        pauseGraph(false);
+
         // не останавливаем таймер сразу - запустить анимацию тряски;
         // по её окончании OnFrameEvent сам вызовет stopTimer()
         shakeStep = 0;
@@ -900,6 +990,10 @@ void main()
 
     hideMouse();
 
+    // Дождаться завершения AY-эффекта, чтобы обработчик ПП вернул вектор
+    // EVNT до остановки графика и освобождения памяти ПП.
+    while (!ay_done) { }
+
     finishGraph();
     finishMouse();
     finishKeyb();
@@ -908,6 +1002,10 @@ void main()
       freememPPU(cell_sprite_addr);
     if(opened_cell_sprite_addr)
       freememPPU(opened_cell_sprite_addr);
+    if(ay_player_ppu)
+      freememPPU(ay_player_ppu);
+    if(ay_effect_ppu)
+      freememPPU(ay_effect_ppu);
 
     resetScreen();
 }

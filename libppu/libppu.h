@@ -10,5 +10,8 @@ extern void freememPPU(unsigned int adr);
 //Возвращает 1 при успехе, 0 при ошибке.
 extern unsigned int copyMem(unsigned int cpuAddr, unsigned int ppuAddr,
                             unsigned int words);
+//Запускает код в ПП по уже загруженному адресу ppuAddr (команда 030).
+//Возвращает 1 при успехе, 0 при ошибке.
+extern unsigned int runPPUAt(unsigned int ppuAddr);
 
 #endif //LIB_PPU_H
