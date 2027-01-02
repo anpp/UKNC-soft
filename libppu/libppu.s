@@ -1,5 +1,5 @@
 .text
-.globl _runPPU, _getmemPPU, _freememPPU
+.globl _runPPU, _getmemPPU, _freememPPU, _copyMem
 
 
 rsk2 = 0176674
@@ -93,4 +93,25 @@ _freememPPU:
     movb  $2, command   //освобождение
     mput  mp
 
+    rts   pc
+
+
+//Копирование в уже выделенную память ПП
+//Аргументы: 2(sp) - адрес памяти в ЦП, 4(sp) - адрес памяти в ПП,
+//6(sp) - размер данных в словах.
+_copyMem:
+    mov   2(sp), r0
+    mov   r0, addrCP
+    mov   4(sp), r0
+    mov   r0, addrPP
+    mov   6(sp), r0
+    mov   r0, WORDS
+    movb  $020, command //копирование
+    mput  mp
+    bne   1f
+
+    mov   $1, r0        //1 - успешно
+    rts   pc
+1:
+    mov   $0, r0        //0 - ошибка
     rts   pc

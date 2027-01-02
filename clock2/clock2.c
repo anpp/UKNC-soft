@@ -27,9 +27,7 @@
 
 #define HOUR_COLOR   COLOR_GREEN
 #define MINUTE_COLOR COLOR_YELLOW
-/* В палитре mines/УКНЦ цвет 3 (COLOR_MAGENTA) совпадает с цветом фона 1
- * (COLOR_BLUE), поэтому секунды рисуем красным. */
-#define SECOND_COLOR COLOR_RED
+#define SECOND_COLOR COLOR_MAGENTA
 #define TEXT_COLOR   COLOR_WHITE
 
 /* ---------------- тригонометрия (целочисленная таблица) ---------------- */
@@ -230,8 +228,7 @@ static void OnFrameEvent(void) {
 }
 
 static void OnKeyEvent(bool Up, unsigned char key_code) {
-    (void)key_code;
-    if (!Up)
+    if(key_code == KEY_AR2 && !Up)
         running = false;
 }
 
@@ -478,9 +475,6 @@ void main(void) {
             update_time_text();
         }
     }
-
-    setOnFrame(0);
-    setOnKeyEvent(0);
 
     finishGraph();
     finishKeyb();

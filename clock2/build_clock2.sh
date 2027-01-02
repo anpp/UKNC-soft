@@ -9,7 +9,6 @@
     -Wl,-Map=clock2.map \
     ./../libkeyb/libkeyb.o \
     ./../libgraph/libgraph.o \
-    ./../ftoa/ftoa.o \
     ./clock2.o \
     -o clock2.sav
 
